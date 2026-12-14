@@ -1,15 +1,16 @@
-package com.example.backend.common;
+package com.example.backend.common.validators;
 
+import com.example.backend.common.PhoneNumbers;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 
-public class KenyanPhoneNumberValidator implements ConstraintValidator<KenyanPhoneNumber, String> {
+public class PhoneNumberValidator implements ConstraintValidator<ValidPhoneNumber, String> {
 
     @Override
     public boolean isValid(String value, ConstraintValidatorContext context) {
         if (value == null || value.isBlank()) {
             return true;
         }
-        return PhoneNumbers.toKenyanInternational(value).isPresent();
+        return PhoneNumbers.normalize(value).isPresent();
     }
 }

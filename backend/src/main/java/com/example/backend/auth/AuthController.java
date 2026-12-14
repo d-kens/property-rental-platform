@@ -1,5 +1,7 @@
 package com.example.backend.auth;
 
+import com.example.backend.auth.dto.LoginRequest;
+import com.example.backend.auth.dto.LoginResponse;
 import com.example.backend.auth.dto.RegisterRequest;
 import com.example.backend.auth.dto.UserResponse;
 import jakarta.validation.Valid;
@@ -22,5 +24,10 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse register(@Valid @RequestBody RegisterRequest request) {
         return authService.register(request);
+    }
+
+    @PostMapping("/login")
+    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request);
     }
 }

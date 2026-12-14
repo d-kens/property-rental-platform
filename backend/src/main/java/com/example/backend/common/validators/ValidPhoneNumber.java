@@ -1,4 +1,4 @@
-package com.example.backend.common;
+package com.example.backend.common.validators;
 
 import jakarta.validation.Constraint;
 import jakarta.validation.Payload;
@@ -10,8 +10,8 @@ import java.lang.annotation.Target;
 
 @Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT})
 @Retention(RetentionPolicy.RUNTIME)
-@Constraint(validatedBy = KenyanPhoneNumberValidator.class)
-public @interface KenyanPhoneNumber {
+@Constraint(validatedBy = PhoneNumberValidator.class)
+public @interface ValidPhoneNumber {
 
     String message() default "must be a valid Kenyan phone number";
 

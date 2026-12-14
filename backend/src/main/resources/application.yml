@@ -5,3 +5,17 @@ spring:
     active: dev
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.xml
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          public-key-location: ${app.jwt.public-key}
+          authorities-claim-name: roles
+          authority-prefix: ROLE_
+
+app:
+  jwt:
+    issuer: property-rental-platform
+    access-token-ttl: 15m
+    public-key: ${JWT_PUBLIC_KEY_LOCATION:classpath:keys/public.pem}
+    private-key: ${JWT_PRIVATE_KEY_LOCATION:classpath:keys/private.pem}
