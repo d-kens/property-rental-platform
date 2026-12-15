@@ -1,14 +1,23 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
+import { guestGuard } from './core/auth/guest.guard';
+import { AppLayout } from './layout/app-layout/app-layout';
 import { AuthLayout } from './layout/auth-layout/auth-layout';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   {
-    path: 'dashboard',
-    title: 'Dashboard | Movanta',
+    path: '',
+    component: AppLayout,
     canActivate: [authGuard],
-    loadComponent: () => import('./pages/dashboard/dashboard').then((m) => m.Dashboard),
+    children: [
+      {
+        path: 'dashboard',
+        title: 'Dashboard | Movanta',
+        data: { heading: 'Dashboard' },
+        loadComponent: () => import('./pages/dashboard/dashboard').then((m) => m.Dashboard),
+      },
+    ],
   },
   {
     path: '',
@@ -17,11 +26,13 @@ export const routes: Routes = [
       {
         path: 'login',
         title: 'Sign in | Movanta',
+        canActivate: [guestGuard],
         loadComponent: () => import('./pages/auth/login/login').then((m) => m.Login),
       },
       {
         path: 'register',
         title: 'Create your account | Movanta',
+        canActivate: [guestGuard],
         loadComponent: () => import('./pages/auth/register/register').then((m) => m.Register),
       },
       {

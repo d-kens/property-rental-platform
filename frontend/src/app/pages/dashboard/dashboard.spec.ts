@@ -2,51 +2,52 @@ import { AuthPage } from '../../testing/auth-page';
 import { JANE } from '../../testing/users';
 
 describe('Dashboard', () => {
-  async function signIn(): Promise<AuthPage> {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T17:55:00'));
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  async function openDashboard(): Promise<AuthPage> {
     const page = await AuthPage.open('/login');
     await page.fill({ email: JANE.email, password: 'secret123' });
     await page.submit();
-    await page.respond('/auth/login', { accessToken: 'first' });
+    await page.respond('/auth/login', { accessToken: 'token' });
     return page;
   }
 
-  it('asks unverified users to verify and sends another link', async () => {
-    const page = await signIn();
-    await page.respond('/auth/me', JANE);
-    expect(page.lastAuthorization).toBe('Bearer first');
-    expect(page.text).toContain('Open the link we sent to jane@example.com.');
+  it('shows the date, time and a greeting by name', async () => {
+    const page = await openDashboard();
+    expect(page.query('.greeting')!.textContent!.trim()).toBe('Good afternoon');
 
-    await page.click('Send again');
-    await page.respond('/auth/resend-verification', null, 202);
-
-    expect(page.text).toContain("We've sent another link to jane@example.com.");
-  });
-
-  it('keeps the button when sending fails', async () => {
-    const page = await signIn();
-    await page.respond('/auth/me', JANE);
-    await page.click('Send again');
-    await page.respond('/auth/resend-verification', {}, 500);
-
-    expect(page.text).toContain('Something went wrong on our side');
-    expect(page.text).toContain('Send again');
-  });
-
-  it('hides the banner from verified users', async () => {
-    const page = await signIn();
-    await page.respond('/auth/me', { ...JANE, emailVerified: true });
-
-    expect(page.text).not.toContain('Verify your email');
-  });
-
-  it('renews an expired access token and retries', async () => {
-    const page = await signIn();
-    await page.respond('/auth/me', {}, 401);
-    await page.respond('/auth/refresh', { accessToken: 'second' });
-    expect(page.lastAuthorization).toBeNull();
     await page.respond('/auth/me', JANE);
 
-    expect(page.lastAuthorization).toBe('Bearer second');
-    expect(page.text).toContain('Verify your email');
+    expect(page.query('.date')!.textContent).toBe('Tue, 15 Dec');
+    expect(page.query('.time')!.textContent).toBe('17:55');
+    expect(page.query('.greeting')!.textContent!.trim()).toBe('Good afternoon, Jane');
+  });
+
+  it('keeps the time and greeting up to date', async () => {
+    const page = await openDashboard();
+    await page.respond('/auth/me', JANE);
+
+    vi.setSystemTime(new Date('2026-12-15T18:00:00'));
+
+    await vi.waitFor(() => expect(page.query('.time')!.textContent).toBe('18:00'), 2000);
+    expect(page.query('.greeting')!.textContent!.trim()).toBe('Good evening, Jane');
+  });
+
+  it('forgets the previous person after signing out', async () => {
+    const page = await openDashboard();
+    await page.respond('/auth/me', JANE);
+    await page.click('Sign out');
+    await page.respond('/auth/logout', null, 204);
+
+    await page.fill({ email: 'john@example.com', password: 'secret123' });
+    await page.submit();
+    await page.respond('/auth/login', { accessToken: 'token' });
+
+    expect(page.text).not.toContain('Jane');
   });
 });

@@ -1,15 +1,3 @@
-@if (user(); as user) {
-  @if (!user.emailVerified) {
-    <app-verify-email-banner [email]="user.email" />
-  }
-}
-<header>
-  <a routerLink="/dashboard" class="logo" aria-label="Movanta home">movanta<span>.</span></a>
-  <button type="button" class="text-button" [disabled]="signingOut()" (click)="signOut()">
-    {{ signingOut() ? 'Signing out…' : 'Sign out' }}
-  </button>
-</header>
-<main>
-  <app-form-alert [message]="error()" />
-  <h1>Dashboard</h1>
-</main>
+<p class="date">{{ minute() | date: 'EEE, d MMM' }}</p>
+<p class="time">{{ minute() | date: 'HH:mm' }}</p>
+<p class="greeting">{{ greeting() }}</p>

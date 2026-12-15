@@ -32,6 +32,10 @@ export class AuthPage {
     return this.element.textContent!.replace(/\s+/g, ' ');
   }
 
+  query(selector: string): HTMLElement | null {
+    return this.element.querySelector(selector);
+  }
+
   input(id: string): HTMLInputElement {
     return this.element.querySelector<HTMLInputElement>(`#${id}`)!;
   }
@@ -51,7 +55,8 @@ export class AuthPage {
 
   async click(label: string): Promise<void> {
     const target = [...this.element.querySelectorAll<HTMLElement>('a, button')].find(
-      (element) => element.textContent!.trim() === label,
+      (element) =>
+        element.textContent!.trim() === label || element.getAttribute('aria-label') === label,
     );
     target!.click();
     await this.settle();

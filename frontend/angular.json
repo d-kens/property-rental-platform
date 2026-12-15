@@ -26,6 +26,7 @@
               }
             ],
             "styles": [
+              "src/fonts.css",
               "src/styles.css"
             ]
           },
@@ -43,15 +44,7 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all",
-              "optimization": {
-                "scripts": true,
-                "styles": {
-                  "minify": true,
-                  "inlineCritical": true
-                },
-                "fonts": false
-              }
+              "outputHashing": "all"
             },
             "development": {
               "optimization": false,

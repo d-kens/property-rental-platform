@@ -11,10 +11,12 @@ const REFRESH_LOCK = 'movanta-refresh';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly token = signal<string | null>(null);
+  private readonly account = signal<User | null>(null);
   private restoring: Promise<boolean> | null = null;
 
   readonly accessToken = this.token.asReadonly();
   readonly isSignedIn = computed(() => this.token() !== null);
+  readonly user = this.account.asReadonly();
 
   login(request: LoginRequest): Observable<void> {
     return this.http
@@ -36,7 +38,7 @@ export class AuthService {
   resetPassword(token: string, newPassword: string): Observable<void> {
     return this.http
       .post<void>(`${AUTH_URL}/reset-password`, { token, newPassword })
-      .pipe(tap(() => this.token.set(null)));
+      .pipe(tap(() => this.endSession()));
   }
 
   verifyEmail(token: string): Observable<void> {
@@ -47,12 +49,12 @@ export class AuthService {
     return this.http.post<void>(`${AUTH_URL}/resend-verification`, null);
   }
 
-  currentUser(): Observable<User> {
-    return this.http.get<User>(`${AUTH_URL}/me`);
+  loadUser(): Observable<User> {
+    return this.http.get<User>(`${AUTH_URL}/me`).pipe(tap((user) => this.account.set(user)));
   }
 
   logout(): Observable<void> {
-    return this.http.post<void>(`${AUTH_URL}/logout`, null).pipe(tap(() => this.token.set(null)));
+    return this.http.post<void>(`${AUTH_URL}/logout`, null).pipe(tap(() => this.endSession()));
   }
 
   restoreSession(): Promise<boolean> {
@@ -69,9 +71,14 @@ export class AuthService {
         this.token.set(response.accessToken);
       });
     } catch {
-      this.token.set(null);
+      this.endSession();
     }
     return this.isSignedIn();
+  }
+
+  private endSession(): void {
+    this.token.set(null);
+    this.account.set(null);
   }
 
   private oneTabAtATime(refresh: () => Promise<void>): Promise<void> {
