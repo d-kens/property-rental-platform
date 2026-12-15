@@ -1,0 +1,35 @@
+<label [for]="fieldId()">{{ label() }}</label>
+<div class="control">
+  <input
+    [id]="fieldId()"
+    [type]="inputType()"
+    [formControl]="control()"
+    [attr.autocomplete]="autocomplete()"
+    [attr.autocapitalize]="type() === 'text' ? 'words' : 'none'"
+    [attr.spellcheck]="false"
+    [attr.placeholder]="placeholder() || null"
+    [attr.aria-invalid]="error() || rejected() ? true : null"
+    [attr.aria-describedby]="fieldId() + '-message'"
+    [class.has-toggle]="type() === 'password'"
+  />
+  @if (type() === 'password') {
+    <button
+      type="button"
+      class="toggle"
+      [attr.aria-label]="revealed() ? 'Hide password' : 'Show password'"
+      (click)="revealed.set(!revealed())"
+    >
+      {{ revealed() ? 'Hide' : 'Show' }}
+    </button>
+  }
+</div>
+<div class="beside-label"><ng-content /></div>
+<p
+  class="message"
+  [id]="fieldId() + '-message'"
+  [class.error]="error()"
+  [class.blank]="!error() && !hint()"
+  aria-live="polite"
+>
+  {{ error() ?? hint() }}
+</p>

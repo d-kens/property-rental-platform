@@ -1,0 +1,62 @@
+<h1>Create your account</h1>
+<p class="lede">Already have one? <a routerLink="/login">Sign in</a></p>
+
+<form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="names">
+    <app-text-field
+      fieldId="firstName"
+      label="First name"
+      autocomplete="given-name"
+      requiredMessage="Enter your first name"
+      [control]="form.controls.firstName"
+      [submitted]="submitted()"
+    />
+    <app-text-field
+      fieldId="lastName"
+      label="Last name"
+      autocomplete="family-name"
+      requiredMessage="Enter your last name"
+      [control]="form.controls.lastName"
+      [submitted]="submitted()"
+    />
+  </div>
+  <app-text-field
+    fieldId="email"
+    label="Email"
+    type="email"
+    autocomplete="username"
+    requiredMessage="Enter your email address"
+    [control]="form.controls.email"
+    [submitted]="submitted()"
+    [rejected]="taken() === 'email'"
+  />
+  <app-text-field
+    fieldId="phoneNumber"
+    label="Phone number"
+    type="tel"
+    autocomplete="tel"
+    placeholder="0712 345 678"
+    [control]="form.controls.phoneNumber"
+    [submitted]="submitted()"
+    [rejected]="taken() === 'phoneNumber'"
+    >Optional</app-text-field
+  >
+  <app-text-field
+    fieldId="password"
+    label="Password"
+    type="password"
+    autocomplete="new-password"
+    hint="At least 8 characters"
+    requiredMessage="Choose a password"
+    [control]="form.controls.password"
+    [submitted]="submitted()"
+  />
+  <app-form-alert [message]="error()">
+    @if (taken() === 'email') {
+      <a routerLink="/login" [state]="{ email: form.controls.email.value }">Sign in instead</a>
+    }
+  </app-form-alert>
+  <button type="submit" class="button" [disabled]="submitting()">
+    {{ submitting() ? 'Creating account…' : 'Create account' }}
+  </button>
+</form>
