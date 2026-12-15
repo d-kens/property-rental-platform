@@ -6,7 +6,7 @@ describe('Login', () => {
     await page.fill({ email: 'jane@example.com', password: 'secret123' });
     await page.submit();
 
-    const body = await page.respond('/api/auth/login', { accessToken: 'token' });
+    const body = await page.respond('/auth/login', { accessToken: 'token' });
 
     expect(body).toEqual({ email: 'jane@example.com', password: 'secret123' });
     expect(page.router.url).toBe('/');
@@ -32,7 +32,7 @@ describe('Login', () => {
     const page = await AuthPage.open('/login');
     await page.fill({ email: 'jane@example.com', password: 'secret123' });
     await page.submit();
-    await page.respond('/api/auth/login', {}, status);
+    await page.respond('/auth/login', {}, status);
 
     expect(page.text).toContain(message);
     expect(page.router.url).toBe('/login');

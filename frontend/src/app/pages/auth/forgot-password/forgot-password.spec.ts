@@ -6,7 +6,7 @@ describe('ForgotPassword', () => {
     await page.fill({ email: 'jane@example.com' });
     await page.submit();
 
-    const body = await page.respond('/api/auth/forgot-password', null, 202);
+    const body = await page.respond('/auth/forgot-password', null, 202);
 
     expect(body).toEqual({ email: 'jane@example.com' });
     expect(page.text).toContain('Check your email');
@@ -20,7 +20,7 @@ describe('ForgotPassword', () => {
     const page = await AuthPage.open('/forgot-password');
     await page.fill({ email: 'jane@example.com' });
     await page.submit();
-    await page.respond('/api/auth/forgot-password', {}, 500);
+    await page.respond('/auth/forgot-password', {}, 500);
 
     expect(page.text).toContain('Something went wrong on our side');
     expect(page.input('email').value).toBe('jane@example.com');
