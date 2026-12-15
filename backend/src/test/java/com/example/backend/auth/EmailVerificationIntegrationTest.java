@@ -1,11 +1,14 @@
 package com.example.backend.auth;
 
 import com.example.backend.TestcontainersConfiguration;
-import com.example.backend.notification.NovuClient;
-import com.example.backend.notification.NovuSubscriber;
-import com.example.backend.notification.NovuTriggerException;
-import com.example.backend.user.User;
-import com.example.backend.user.UserRepository;
+import com.example.backend.auth.entity.EmailVerificationToken;
+import com.example.backend.auth.repository.EmailVerificationTokenRepository;
+import com.example.backend.auth.service.TokenService;
+import com.example.backend.notification.client.NovuClient;
+import com.example.backend.notification.dto.NovuSubscriber;
+import com.example.backend.notification.exception.NovuTriggerException;
+import com.example.backend.user.entity.User;
+import com.example.backend.user.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
