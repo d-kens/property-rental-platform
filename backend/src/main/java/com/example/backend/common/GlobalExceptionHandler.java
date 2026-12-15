@@ -1,8 +1,10 @@
 package com.example.backend.common;
 
+import com.example.backend.auth.exception.AccountNotFoundException;
 import com.example.backend.auth.exception.AccountSuspendedException;
 import com.example.backend.auth.exception.EmailAlreadyRegisteredException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
+import com.example.backend.auth.exception.InvalidEmailVerificationTokenException;
 import com.example.backend.auth.exception.InvalidPasswordResetTokenException;
 import com.example.backend.auth.exception.InvalidRefreshTokenException;
 import com.example.backend.auth.exception.PhoneNumberAlreadyRegisteredException;
@@ -41,9 +43,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
     }
 
-    @ExceptionHandler(InvalidPasswordResetTokenException.class)
-    public ProblemDetail handleInvalidPasswordResetToken(InvalidPasswordResetTokenException ex) {
+    @ExceptionHandler({InvalidPasswordResetTokenException.class, InvalidEmailVerificationTokenException.class})
+    public ProblemDetail handleInvalidEmailedToken(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(AccountNotFoundException.class)
+    public ProblemDetail handleAccountNotFound(AccountNotFoundException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
     @ExceptionHandler(AccountSuspendedException.class)

@@ -52,13 +52,14 @@ class NovuClientTest {
 
     @Test
     void sendsWorkflowSubscriberDetailsAndPayload() {
-        novuClient.trigger("PASSWORD_RESET", JANE, Map.of("firstName", "Jane"));
+        novuClient.trigger("PASSWORD_RESET", JANE, Map.of("firstName", "Jane", "expiresInHours", "24"));
 
         assertThat(receivedAuthorization).isEqualTo("ApiKey secret");
         assertThat(JsonPath.<String>read(receivedBody, "$.name")).isEqualTo("PASSWORD_RESET");
         assertThat(JsonPath.<Map<String, Object>>read(receivedBody, "$.to")).isEqualTo(Map.of(
                 "subscriberId", "42", "email", "jane@example.com", "firstName", "Jane", "lastName", "Doe"));
-        assertThat(JsonPath.<String>read(receivedBody, "$.payload.firstName")).isEqualTo("Jane");
+        assertThat(JsonPath.<Map<String, Object>>read(receivedBody, "$.payload"))
+                .isEqualTo(Map.of("firstName", "Jane", "expiresInHours", "24"));
     }
 
     @Test

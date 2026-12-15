@@ -39,6 +39,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -264,6 +265,25 @@ class AuthControllerTest {
 
         verify(authService).logout("old");
         verify(jwtDecoder, never()).decode(any());
+    }
+
+    @Test
+    void meReturnsSignedInUser() throws Exception {
+        when(authService.currentUser(42L)).thenReturn(new UserResponse(
+                42L, "jane@example.com", "Jane", "Doe", null,
+                Set.of(Role.TENANT), UserStatus.ACTIVE, true, LocalDateTime.of(2026, 12, 14, 10, 0)));
+
+        mockMvc.perform(get("/api/auth/me").with(jwt().jwt(token -> token.subject("42"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.emailVerified").value(true));
+    }
+
+    @Test
+    void meRequiresSignIn() throws Exception {
+        mockMvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+
+        verify(authService, never()).currentUser(any());
     }
 
     @Test

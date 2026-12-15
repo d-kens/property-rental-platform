@@ -15,3 +15,5 @@ app:
     allowed-origins: http://localhost:4200
   password-reset:
     url: http://localhost:4200/reset-password
+  email-verification:
+    url: http://localhost:4200/verify-email
