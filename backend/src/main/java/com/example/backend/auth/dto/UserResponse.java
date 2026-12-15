@@ -1,8 +1,8 @@
 package com.example.backend.auth.dto;
 
-import com.example.backend.user.Role;
-import com.example.backend.user.User;
-import com.example.backend.user.UserStatus;
+import com.example.backend.user.entity.Role;
+import com.example.backend.user.entity.User;
+import com.example.backend.user.entity.UserStatus;
 
 import java.time.LocalDateTime;
 import java.util.Set;

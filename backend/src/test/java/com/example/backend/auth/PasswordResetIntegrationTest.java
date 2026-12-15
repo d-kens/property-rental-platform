@@ -1,12 +1,15 @@
 package com.example.backend.auth;
 
 import com.example.backend.TestcontainersConfiguration;
+import com.example.backend.auth.entity.PasswordResetToken;
+import com.example.backend.auth.repository.PasswordResetTokenRepository;
+import com.example.backend.auth.service.TokenService;
 import com.example.backend.notification.NovuClient;
-import com.example.backend.notification.NovuSubscriber;
 import com.example.backend.notification.NovuTriggerException;
-import com.example.backend.user.Role;
-import com.example.backend.user.User;
-import com.example.backend.user.UserRepository;
+import com.example.backend.notification.dto.NovuSubscriber;
+import com.example.backend.user.entity.Role;
+import com.example.backend.user.entity.User;
+import com.example.backend.user.repository.UserRepository;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

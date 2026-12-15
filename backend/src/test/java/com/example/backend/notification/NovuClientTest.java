@@ -1,6 +1,7 @@
 package com.example.backend.notification;
 
 import com.example.backend.config.NovuConfig;
+import com.example.backend.notification.dto.NovuSubscriber;
 import com.jayway.jsonpath.JsonPath;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;

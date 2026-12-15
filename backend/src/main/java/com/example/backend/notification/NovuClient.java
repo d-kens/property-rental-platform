@@ -1,5 +1,6 @@
 package com.example.backend.notification;
 
+import com.example.backend.notification.dto.NovuSubscriber;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
