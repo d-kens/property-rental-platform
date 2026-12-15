@@ -1,0 +1,83 @@
+@if (user(); as user) {
+  @if (!user.emailVerified) {
+    <app-verify-email-banner [email]="user.email" />
+  }
+}
+
+<aside>
+  <a routerLink="/dashboard" class="logo" aria-label="Movanta home">movanta<span>.</span></a>
+  <app-side-nav />
+</aside>
+
+<header>
+  @if (hasMenu) {
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Open menu"
+      (click)="mobileMenu.showModal()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+    </button>
+  } @else {
+    <a routerLink="/dashboard" class="logo" aria-label="Movanta home">movanta<span>.</span></a>
+  }
+  <h1>{{ heading() }}</h1>
+  <button
+    #accountButton
+    type="button"
+    class="account"
+    popovertarget="account-menu"
+    aria-label="Your account"
+    (click)="placeAccountMenu(accountButton, accountMenu)"
+  >
+    <span class="avatar">
+      @if (initials()) {
+        {{ initials() }}
+      } @else {
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="8.5" r="3.5" />
+          <path d="M5 19.5c1-3.5 3.5-5 7-5s6 1.5 7 5" />
+        </svg>
+      }
+    </span>
+    <span class="name">{{ user()?.firstName }}</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+  </button>
+</header>
+
+<main #content>
+  <router-outlet (activate)="content.scrollTop = 0" />
+</main>
+
+<div #accountMenu id="account-menu" class="account-menu" popover>
+  @if (user(); as user) {
+    <p class="full-name">{{ user.firstName }} {{ user.lastName }}</p>
+    <p class="email">{{ user.email }}</p>
+  }
+  <button type="button" [disabled]="signingOut()" (click)="signOut()">
+    {{ signingOut() ? 'Signing out…' : 'Sign out' }}
+  </button>
+  @if (signOutError(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+</div>
+
+<dialog #mobileMenu aria-label="Menu" (click)="closeOnBackdrop($event, mobileMenu)">
+  <div class="drawer">
+    <div class="drawer-top">
+      <a routerLink="/dashboard" class="logo" aria-label="Movanta home" (click)="mobileMenu.close()"
+        >movanta<span>.</span></a
+      >
+      <button
+        type="button"
+        class="icon-button"
+        aria-label="Close menu"
+        (click)="mobileMenu.close()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+      </button>
+    </div>
+    <app-side-nav (click)="mobileMenu.close()" />
+  </div>
+</dialog>

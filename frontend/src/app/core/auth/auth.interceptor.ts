@@ -1,5 +1,6 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { catchError, from, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
@@ -20,15 +21,20 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   }
 
   const auth = inject(AuthService);
+  const router = inject(Router);
   return next(withToken(request, auth.accessToken())).pipe(
     catchError((error: unknown) => {
       if (!(error instanceof HttpErrorResponse) || error.status !== 401) {
         return throwError(() => error);
       }
       return from(auth.restoreSession()).pipe(
-        switchMap((restored) =>
-          restored ? next(withToken(request, auth.accessToken())) : throwError(() => error),
-        ),
+        switchMap((restored) => {
+          if (restored) {
+            return next(withToken(request, auth.accessToken()));
+          }
+          router.navigateByUrl('/login', { state: { sessionEnded: true } });
+          return throwError(() => error);
+        }),
       );
     }),
   );

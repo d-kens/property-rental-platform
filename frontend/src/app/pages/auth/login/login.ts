@@ -17,13 +17,16 @@ import { emailValidators, notBlank } from '../../../shared/forms/validators';
 export class Login {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
-  private readonly navigationState = this.router.currentNavigation()?.extras.state;
+  private readonly navigationState = (
+    this.router.currentNavigation() ?? this.router.lastSuccessfulNavigation()
+  )?.extras.state;
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     email: [this.navigationState?.['email'] ?? '', emailValidators],
     password: ['', notBlank],
   });
   protected readonly passwordUpdated = this.navigationState?.['passwordUpdated'] === true;
+  protected readonly sessionEnded = this.navigationState?.['sessionEnded'] === true;
   protected readonly submitted = signal(false);
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
