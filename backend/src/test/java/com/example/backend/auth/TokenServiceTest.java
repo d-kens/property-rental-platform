@@ -6,6 +6,7 @@ import com.example.backend.user.Role;
 import com.example.backend.user.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
@@ -14,14 +15,19 @@ import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 class TokenServiceTest {
 
     private TokenService tokenService;
     private NimbusJwtDecoder decoder;
+    private RefreshTokenRepository refreshTokenRepository;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -31,8 +37,9 @@ class TokenServiceTest {
         RSAPublicKey publicKey = (RSAPublicKey) keyPair.getPublic();
 
         JwtProperties properties = new JwtProperties(
-                "test-issuer", Duration.ofMinutes(15), publicKey, (RSAPrivateKey) keyPair.getPrivate());
-        tokenService = new TokenService(new JwtConfig().jwtEncoder(properties), properties);
+                "test-issuer", Duration.ofMinutes(15), Duration.ofDays(7), publicKey, (RSAPrivateKey) keyPair.getPrivate());
+        refreshTokenRepository = mock(RefreshTokenRepository.class);
+        tokenService = new TokenService(new JwtConfig().jwtEncoder(properties), properties, refreshTokenRepository);
         decoder = NimbusJwtDecoder.withPublicKey(publicKey).build();
     }
 
@@ -55,5 +62,36 @@ class TokenServiceTest {
     @Test
     void reportsTtlInSeconds() {
         assertThat(tokenService.accessTokenTtlSeconds()).isEqualTo(900);
+    }
+
+    @Test
+    void createsRefreshTokenAndStoresOnlyItsHash() {
+        User user = new User();
+        user.setId(42L);
+
+        String rawToken = tokenService.createRefreshToken(user);
+
+        ArgumentCaptor<RefreshToken> captor = ArgumentCaptor.forClass(RefreshToken.class);
+        verify(refreshTokenRepository).save(captor.capture());
+        RefreshToken saved = captor.getValue();
+
+        assertThat(rawToken).hasSize(43).matches("[A-Za-z0-9_-]+");
+        assertThat(saved.getUser()).isSameAs(user);
+        assertThat(saved.getTokenHash()).isEqualTo(tokenService.hashRefreshToken(rawToken)).isNotEqualTo(rawToken);
+        assertThat(saved.getExpiresAt()).isCloseTo(LocalDateTime.now().plusDays(7), within(Duration.ofSeconds(5)));
+        assertThat(saved.getRevokedAt()).isNull();
+    }
+
+    @Test
+    void createsDifferentRefreshTokensEachTime() {
+        User user = new User();
+
+        assertThat(tokenService.createRefreshToken(user)).isNotEqualTo(tokenService.createRefreshToken(user));
+    }
+
+    @Test
+    void hashesRefreshTokenAsSha256Hex() {
+        assertThat(tokenService.hashRefreshToken("abc"))
+                .isEqualTo("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     }
 }

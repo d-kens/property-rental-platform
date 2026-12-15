@@ -7,16 +7,19 @@ import com.example.backend.auth.dto.UserResponse;
 import com.example.backend.auth.exception.AccountSuspendedException;
 import com.example.backend.auth.exception.EmailAlreadyRegisteredException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
+import com.example.backend.auth.exception.InvalidRefreshTokenException;
 import com.example.backend.auth.exception.PhoneNumberAlreadyRegisteredException;
 import com.example.backend.config.SecurityConfig;
 import com.example.backend.config.SecurityErrorHandler;
 import com.example.backend.user.Role;
 import com.example.backend.user.UserStatus;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -28,6 +31,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -35,11 +42,12 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AuthController.class)
-@Import({SecurityConfig.class, SecurityErrorHandler.class})
+@Import({SecurityConfig.class, SecurityErrorHandler.class, RefreshTokenCookies.class})
 class AuthControllerTest {
 
     private static final String VALID_REGISTER_BODY = """
@@ -168,13 +176,21 @@ class AuthControllerTest {
 
     @Test
     void loginReturnsToken() throws Exception {
-        when(authService.login(any(LoginRequest.class))).thenReturn(new LoginResponse("token", "Bearer", 900));
+        when(authService.login(any(LoginRequest.class))).thenReturn(new AuthTokens(new LoginResponse("token", "Bearer", 900), "refresh"));
 
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(VALID_LOGIN_BODY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").value("token"))
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
-                .andExpect(jsonPath("$.expiresIn").value(900));
+                .andExpect(jsonPath("$.expiresIn").value(900))
+                .andExpect(jsonPath("$.refreshToken").doesNotExist())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, allOf(
+                        startsWith("refresh_token=refresh;"),
+                        containsString("Path=/api/auth"),
+                        containsString("Max-Age=604800"),
+                        containsString("HttpOnly"),
+                        containsString("SameSite=Strict"),
+                        not(containsString("Secure")))));
     }
 
     @Test
@@ -213,8 +229,45 @@ class AuthControllerTest {
     }
 
     @Test
+    void refreshReturnsNewTokensAndRotatedCookie() throws Exception {
+        when(authService.refresh("old")).thenReturn(new AuthTokens(new LoginResponse("token", "Bearer", 900), "new"));
+
+        mockMvc.perform(post("/api/auth/refresh").cookie(new Cookie("refresh_token", "old")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("token"))
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, startsWith("refresh_token=new;")));
+
+        verify(jwtDecoder, never()).decode(any());
+    }
+
+    @Test
+    void refreshWithoutCookieReturnsUnauthorized() throws Exception {
+        when(authService.refresh(null)).thenThrow(new InvalidRefreshTokenException());
+
+        mockMvc.perform(post("/api/auth/refresh"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Invalid or expired refresh token"))
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
+    }
+
+    @Test
+    void logoutClearsCookie() throws Exception {
+        mockMvc.perform(post("/api/auth/logout").cookie(new Cookie("refresh_token", "old")))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, allOf(
+                        startsWith("refresh_token=;"),
+                        containsString("Path=/api/auth"),
+                        containsString("Max-Age=0"),
+                        containsString("HttpOnly"))));
+
+        verify(authService).logout("old");
+        verify(jwtDecoder, never()).decode(any());
+    }
+
+    @Test
     void authEndpointsDoNotRequireToken() throws Exception {
-        when(authService.login(any(LoginRequest.class))).thenReturn(new LoginResponse("token", "Bearer", 900));
+        when(authService.login(any(LoginRequest.class))).thenReturn(new AuthTokens(new LoginResponse("token", "Bearer", 900), "refresh"));
 
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(VALID_LOGIN_BODY))
                 .andExpect(status().isOk());

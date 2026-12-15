@@ -10,15 +10,26 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class TokenService {
 
+    private static final int REFRESH_TOKEN_BYTES = 32;
+
     private final JwtEncoder jwtEncoder;
     private final JwtProperties jwtProperties;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final SecureRandom secureRandom = new SecureRandom();
 
     public String generateAccessToken(User user) {
         Instant now = Instant.now();
@@ -39,5 +50,29 @@ public class TokenService {
 
     public long accessTokenTtlSeconds() {
         return jwtProperties.accessTokenTtl().toSeconds();
+    }
+
+    public String createRefreshToken(User user) {
+        byte[] bytes = new byte[REFRESH_TOKEN_BYTES];
+        secureRandom.nextBytes(bytes);
+        String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+
+        RefreshToken refreshToken = new RefreshToken();
+        refreshToken.setUser(user);
+        refreshToken.setTokenHash(hashRefreshToken(rawToken));
+        refreshToken.setExpiresAt(LocalDateTime.now().plus(jwtProperties.refreshTokenTtl()));
+        refreshTokenRepository.save(refreshToken);
+
+        return rawToken;
+    }
+
+    public String hashRefreshToken(String rawToken) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(rawToken.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 not available", e);
+        }
     }
 }

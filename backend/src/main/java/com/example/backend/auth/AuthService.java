@@ -7,6 +7,7 @@ import com.example.backend.auth.dto.UserResponse;
 import com.example.backend.auth.exception.AccountSuspendedException;
 import com.example.backend.auth.exception.EmailAlreadyRegisteredException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
+import com.example.backend.auth.exception.InvalidRefreshTokenException;
 import com.example.backend.auth.exception.PhoneNumberAlreadyRegisteredException;
 import com.example.backend.common.PhoneNumbers;
 import com.example.backend.user.Role;
@@ -18,6 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.Set;
 
 @Service
@@ -27,6 +29,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final RefreshTokenRepository refreshTokenRepository;
 
     @Transactional
     public UserResponse register(RegisterRequest request) {
@@ -51,8 +54,8 @@ public class AuthService {
         return UserResponse.from(userRepository.save(user));
     }
 
-    @Transactional(readOnly = true)
-    public LoginResponse login(LoginRequest request) {
+    @Transactional
+    public AuthTokens login(LoginRequest request) {
         User user = userRepository.findByEmail(request.email())
                 .orElseThrow(InvalidCredentialsException::new);
 
@@ -68,6 +71,55 @@ public class AuthService {
             throw new AccountSuspendedException();
         }
 
-        return new LoginResponse(tokenService.generateAccessToken(user), "Bearer", tokenService.accessTokenTtlSeconds());
+        return issueTokens(user);
+    }
+
+    @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
+    public AuthTokens refresh(String rawRefreshToken) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            throw new InvalidRefreshTokenException();
+        }
+
+        RefreshToken refreshToken = refreshTokenRepository
+                .findByTokenHash(tokenService.hashRefreshToken(rawRefreshToken))
+                .orElseThrow(InvalidRefreshTokenException::new);
+        User user = refreshToken.getUser();
+        LocalDateTime now = LocalDateTime.now();
+
+        if (refreshToken.getRevokedAt() != null) {
+            refreshTokenRepository.revokeAllByUserId(user.getId(), now);
+            throw new InvalidRefreshTokenException();
+        }
+
+        if (refreshToken.getExpiresAt().isBefore(now)) {
+            throw new InvalidRefreshTokenException();
+        }
+
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new AccountSuspendedException();
+        }
+
+        if (refreshTokenRepository.revokeIfActive(refreshToken.getId(), now) == 0) {
+            refreshTokenRepository.revokeAllByUserId(user.getId(), now);
+            throw new InvalidRefreshTokenException();
+        }
+
+        return issueTokens(user);
+    }
+
+    @Transactional
+    public void logout(String rawRefreshToken) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            return;
+        }
+
+        refreshTokenRepository.findByTokenHash(tokenService.hashRefreshToken(rawRefreshToken))
+                .ifPresent(token -> refreshTokenRepository.revokeIfActive(token.getId(), LocalDateTime.now()));
+    }
+
+    private AuthTokens issueTokens(User user) {
+        LoginResponse response = new LoginResponse(
+                tokenService.generateAccessToken(user), "Bearer", tokenService.accessTokenTtlSeconds());
+        return new AuthTokens(response, tokenService.createRefreshToken(user));
     }
 }

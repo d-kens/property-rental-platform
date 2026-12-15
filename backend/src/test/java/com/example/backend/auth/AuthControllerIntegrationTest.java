@@ -5,6 +5,7 @@ import com.example.backend.user.User;
 import com.example.backend.user.UserRepository;
 import com.example.backend.user.UserStatus;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,7 +14,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+
+import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -36,6 +40,12 @@ class AuthControllerIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private RefreshTokenRepository refreshTokenRepository;
+
+    @Autowired
+    private TokenService tokenService;
 
     @BeforeEach
     void cleanDatabase() {
@@ -103,6 +113,135 @@ class AuthControllerIntegrationTest {
     }
 
     @Test
+    void loginSetsRefreshTokenCookieAndStoresItsHash() throws Exception {
+        register("jane@example.com", null).andExpect(status().isCreated());
+
+        MvcResult result = login("jane@example.com", "secret123")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.refreshToken").doesNotExist())
+                .andReturn();
+
+        Cookie cookie = result.getResponse().getCookie("refresh_token");
+        assertThat(cookie).isNotNull();
+        assertThat(cookie.isHttpOnly()).isTrue();
+        assertThat(cookie.getPath()).isEqualTo("/api/auth");
+        assertThat(cookie.getMaxAge()).isEqualTo(604800);
+
+        RefreshToken stored = refreshTokenRepository.findByTokenHash(tokenService.hashRefreshToken(cookie.getValue()))
+                .orElseThrow();
+        assertThat(stored.getRevokedAt()).isNull();
+    }
+
+    @Test
+    void refreshRotatesTokenAndReturnsWorkingAccessToken() throws Exception {
+        register("jane@example.com", null).andExpect(status().isCreated());
+        Cookie loginCookie = loginCookie();
+
+        MvcResult result = refresh(loginCookie)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andReturn();
+
+        Cookie rotatedCookie = result.getResponse().getCookie("refresh_token");
+        assertThat(rotatedCookie.getValue()).isNotEqualTo(loginCookie.getValue());
+        assertThat(storedToken(loginCookie).getRevokedAt()).isNotNull();
+        assertThat(storedToken(rotatedCookie).getRevokedAt()).isNull();
+
+        String token = JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
+        mockMvc.perform(get("/api/anything").header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void reusingRotatedTokenRevokesAllUserTokens() throws Exception {
+        register("jane@example.com", null).andExpect(status().isCreated());
+        Cookie loginCookie = loginCookie();
+        Cookie rotatedCookie = refresh(loginCookie).andReturn().getResponse().getCookie("refresh_token");
+
+        refresh(loginCookie)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Invalid or expired refresh token"));
+
+        assertThat(storedToken(rotatedCookie).getRevokedAt()).isNotNull();
+        refresh(rotatedCookie).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void reuseDetectionDoesNotAffectOtherUsers() throws Exception {
+        register("jane@example.com", null).andExpect(status().isCreated());
+        register("john@example.com", null).andExpect(status().isCreated());
+        Cookie janeCookie = loginCookie();
+        Cookie johnCookie = login("john@example.com", "secret123").andReturn().getResponse().getCookie("refresh_token");
+        refresh(janeCookie).andExpect(status().isOk());
+
+        refresh(janeCookie).andExpect(status().isUnauthorized());
+
+        assertThat(storedToken(johnCookie).getRevokedAt()).isNull();
+        refresh(johnCookie).andExpect(status().isOk());
+    }
+
+    @Test
+    void refreshRejectsExpiredToken() throws Exception {
+        register("jane@example.com", null).andExpect(status().isCreated());
+        Cookie loginCookie = loginCookie();
+        RefreshToken stored = storedToken(loginCookie);
+        stored.setExpiresAt(LocalDateTime.now().minusMinutes(1));
+        refreshTokenRepository.save(stored);
+
+        refresh(loginCookie).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void refreshRejectsMissingCookie() throws Exception {
+        mockMvc.perform(post("/api/auth/refresh"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Invalid or expired refresh token"));
+    }
+
+    @Test
+    void logoutRevokesTokenAndClearsCookie() throws Exception {
+        register("jane@example.com", null).andExpect(status().isCreated());
+        Cookie loginCookie = loginCookie();
+
+        MvcResult result = mockMvc.perform(post("/api/auth/logout").cookie(loginCookie))
+                .andExpect(status().isNoContent())
+                .andReturn();
+
+        assertThat(result.getResponse().getCookie("refresh_token").getMaxAge()).isZero();
+        assertThat(storedToken(loginCookie).getRevokedAt()).isNotNull();
+        refresh(loginCookie).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logoutOnOneDeviceKeepsOtherDeviceLoggedIn() throws Exception {
+        register("jane@example.com", null).andExpect(status().isCreated());
+        Cookie laptopCookie = loginCookie();
+        Cookie phoneCookie = loginCookie();
+
+        mockMvc.perform(post("/api/auth/logout").cookie(laptopCookie)).andExpect(status().isNoContent());
+
+        assertThat(storedToken(laptopCookie).getRevokedAt()).isNotNull();
+        assertThat(storedToken(phoneCookie).getRevokedAt()).isNull();
+        refresh(phoneCookie).andExpect(status().isOk());
+    }
+
+    @Test
+    void logoutWithoutCookieSucceeds() throws Exception {
+        mockMvc.perform(post("/api/auth/logout"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void failedLoginDoesNotSetRefreshTokenCookie() throws Exception {
+        register("jane@example.com", null).andExpect(status().isCreated());
+
+        login("jane@example.com", "wrong-password")
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().doesNotExist("Set-Cookie"));
+        assertThat(refreshTokenRepository.count()).isZero();
+    }
+
+    @Test
     void loginRejectsWrongPassword() throws Exception {
         register("jane@example.com", null).andExpect(status().isCreated());
 
@@ -164,6 +303,18 @@ class AuthControllerIntegrationTest {
                         {"email": "%s", "password": "secret123", "firstName": "Jane", "lastName": "Doe",
                          "phoneNumber": %s}
                         """.formatted(email, phone)));
+    }
+
+    private Cookie loginCookie() throws Exception {
+        return login("jane@example.com", "secret123").andReturn().getResponse().getCookie("refresh_token");
+    }
+
+    private ResultActions refresh(Cookie cookie) throws Exception {
+        return mockMvc.perform(post("/api/auth/refresh").cookie(cookie));
+    }
+
+    private RefreshToken storedToken(Cookie cookie) {
+        return refreshTokenRepository.findByTokenHash(tokenService.hashRefreshToken(cookie.getValue())).orElseThrow();
     }
 
     private ResultActions login(String email, String password) throws Exception {

@@ -7,6 +7,7 @@ import com.example.backend.auth.dto.UserResponse;
 import com.example.backend.auth.exception.AccountSuspendedException;
 import com.example.backend.auth.exception.EmailAlreadyRegisteredException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
+import com.example.backend.auth.exception.InvalidRefreshTokenException;
 import com.example.backend.auth.exception.PhoneNumberAlreadyRegisteredException;
 import com.example.backend.user.Role;
 import com.example.backend.user.User;
@@ -20,12 +21,15 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -41,6 +45,9 @@ class AuthServiceTest {
 
     @Mock
     private TokenService tokenService;
+
+    @Mock
+    private RefreshTokenRepository refreshTokenRepository;
 
     @InjectMocks
     private AuthService authService;
@@ -128,10 +135,11 @@ class AuthServiceTest {
         when(passwordEncoder.matches("secret123", "hashed")).thenReturn(true);
         when(tokenService.generateAccessToken(user)).thenReturn("token");
         when(tokenService.accessTokenTtlSeconds()).thenReturn(900L);
+        when(tokenService.createRefreshToken(user)).thenReturn("refresh");
 
-        LoginResponse response = authService.login(new LoginRequest("jane@example.com", "secret123"));
+        AuthTokens result = authService.login(new LoginRequest("jane@example.com", "secret123"));
 
-        assertThat(response).isEqualTo(new LoginResponse("token", "Bearer", 900));
+        assertThat(result).isEqualTo(new AuthTokens(new LoginResponse("token", "Bearer", 900), "refresh"));
     }
 
     @Test
@@ -169,12 +177,128 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.login(new LoginRequest("jane@example.com", "secret123")))
                 .isInstanceOf(AccountSuspendedException.class);
         verify(tokenService, never()).generateAccessToken(any());
+        verify(tokenService, never()).createRefreshToken(any());
+    }
+
+    @Test
+    void refreshRotatesTokenAndIssuesNewTokens() {
+        User user = activeUser();
+        RefreshToken stored = storedToken(user, LocalDateTime.now().plusDays(1), null);
+        when(tokenService.hashRefreshToken("old")).thenReturn("old-hash");
+        when(refreshTokenRepository.findByTokenHash("old-hash")).thenReturn(Optional.of(stored));
+        when(refreshTokenRepository.revokeIfActive(eq(10L), any())).thenReturn(1);
+        when(tokenService.generateAccessToken(user)).thenReturn("token");
+        when(tokenService.accessTokenTtlSeconds()).thenReturn(900L);
+        when(tokenService.createRefreshToken(user)).thenReturn("new");
+
+        AuthTokens tokens = authService.refresh("old");
+
+        assertThat(tokens).isEqualTo(new AuthTokens(new LoginResponse("token", "Bearer", 900), "new"));
+        verify(refreshTokenRepository, never()).revokeAllByUserId(anyLong(), any());
+    }
+
+    @Test
+    void refreshRejectsMissingToken() {
+        assertThatThrownBy(() -> authService.refresh(null)).isInstanceOf(InvalidRefreshTokenException.class);
+        assertThatThrownBy(() -> authService.refresh(" ")).isInstanceOf(InvalidRefreshTokenException.class);
+        verify(refreshTokenRepository, never()).findByTokenHash(any());
+    }
+
+    @Test
+    void refreshRejectsUnknownToken() {
+        when(tokenService.hashRefreshToken("unknown")).thenReturn("unknown-hash");
+        when(refreshTokenRepository.findByTokenHash("unknown-hash")).thenReturn(Optional.empty());
+
+        assertRefreshRejected("unknown");
+    }
+
+    @Test
+    void refreshRejectsExpiredToken() {
+        RefreshToken stored = storedToken(activeUser(), LocalDateTime.now().minusMinutes(1), null);
+        when(tokenService.hashRefreshToken("old")).thenReturn("old-hash");
+        when(refreshTokenRepository.findByTokenHash("old-hash")).thenReturn(Optional.of(stored));
+
+        assertRefreshRejected("old");
+        verify(refreshTokenRepository, never()).revokeAllByUserId(anyLong(), any());
+    }
+
+    @Test
+    void refreshWithRevokedTokenRevokesAllUserTokens() {
+        RefreshToken stored = storedToken(activeUser(), LocalDateTime.now().plusDays(1), LocalDateTime.now().minusHours(1));
+        when(tokenService.hashRefreshToken("old")).thenReturn("old-hash");
+        when(refreshTokenRepository.findByTokenHash("old-hash")).thenReturn(Optional.of(stored));
+
+        assertRefreshRejected("old");
+        verify(refreshTokenRepository).revokeAllByUserId(eq(1L), any());
+    }
+
+    @Test
+    void refreshRevokesAllUserTokensWhenTokenWasRotatedConcurrently() {
+        RefreshToken stored = storedToken(activeUser(), LocalDateTime.now().plusDays(1), null);
+        when(tokenService.hashRefreshToken("old")).thenReturn("old-hash");
+        when(refreshTokenRepository.findByTokenHash("old-hash")).thenReturn(Optional.of(stored));
+        when(refreshTokenRepository.revokeIfActive(eq(10L), any())).thenReturn(0);
+
+        assertRefreshRejected("old");
+        verify(refreshTokenRepository).revokeAllByUserId(eq(1L), any());
+    }
+
+    @Test
+    void refreshRejectsSuspendedUser() {
+        User user = activeUser();
+        user.setStatus(UserStatus.SUSPENDED);
+        RefreshToken stored = storedToken(user, LocalDateTime.now().plusDays(1), null);
+        when(tokenService.hashRefreshToken("old")).thenReturn("old-hash");
+        when(refreshTokenRepository.findByTokenHash("old-hash")).thenReturn(Optional.of(stored));
+
+        assertThatThrownBy(() -> authService.refresh("old")).isInstanceOf(AccountSuspendedException.class);
+        verify(tokenService, never()).createRefreshToken(any());
+    }
+
+    @Test
+    void logoutRevokesToken() {
+        RefreshToken stored = storedToken(activeUser(), LocalDateTime.now().plusDays(1), null);
+        when(tokenService.hashRefreshToken("old")).thenReturn("old-hash");
+        when(refreshTokenRepository.findByTokenHash("old-hash")).thenReturn(Optional.of(stored));
+
+        authService.logout("old");
+
+        verify(refreshTokenRepository).revokeIfActive(eq(10L), any());
+    }
+
+    @Test
+    void logoutIgnoresMissingOrUnknownToken() {
+        when(tokenService.hashRefreshToken("unknown")).thenReturn("unknown-hash");
+        when(refreshTokenRepository.findByTokenHash("unknown-hash")).thenReturn(Optional.empty());
+
+        authService.logout(null);
+        authService.logout(" ");
+        authService.logout("unknown");
+
+        verify(refreshTokenRepository, never()).revokeIfActive(anyLong(), any());
+    }
+
+    private void assertRefreshRejected(String rawToken) {
+        assertThatThrownBy(() -> authService.refresh(rawToken)).isInstanceOf(InvalidRefreshTokenException.class);
+        verify(tokenService, never()).generateAccessToken(any());
+        verify(tokenService, never()).createRefreshToken(any());
+    }
+
+    private RefreshToken storedToken(User user, LocalDateTime expiresAt, LocalDateTime revokedAt) {
+        RefreshToken token = new RefreshToken();
+        token.setId(10L);
+        token.setUser(user);
+        token.setTokenHash("old-hash");
+        token.setExpiresAt(expiresAt);
+        token.setRevokedAt(revokedAt);
+        return token;
     }
 
     private void assertUnauthorized(LoginRequest request) {
         assertThatThrownBy(() -> authService.login(request))
                 .isInstanceOf(InvalidCredentialsException.class);
         verify(tokenService, never()).generateAccessToken(any());
+        verify(tokenService, never()).createRefreshToken(any());
     }
 
     private User activeUser() {

@@ -10,6 +10,7 @@ import java.time.Duration;
 public record JwtProperties(
         String issuer,
         Duration accessTokenTtl,
+        Duration refreshTokenTtl,
         RSAPublicKey publicKey,
         RSAPrivateKey privateKey
 ) {
