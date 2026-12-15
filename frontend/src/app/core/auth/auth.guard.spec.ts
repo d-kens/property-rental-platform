@@ -21,7 +21,7 @@ describe('authGuard', () => {
   }
 
   it('restores the session from the refresh cookie', async () => {
-    expect(await visitHome(200)).toBe('/');
+    expect(await visitHome(200)).toBe('/dashboard');
   });
 
   it('sends signed-out visitors to the sign in page', async () => {

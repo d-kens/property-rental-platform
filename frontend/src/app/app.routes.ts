@@ -3,17 +3,17 @@ import { authGuard } from './core/auth/auth.guard';
 import { AuthLayout } from './layout/auth-layout/auth-layout';
 
 export const routes: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+  {
+    path: 'dashboard',
+    title: 'Dashboard | Movanta',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/dashboard/dashboard').then((m) => m.Dashboard),
+  },
   {
     path: '',
     component: AuthLayout,
     children: [
-      {
-        path: '',
-        pathMatch: 'full',
-        title: 'Movanta',
-        canActivate: [authGuard],
-        loadComponent: () => import('./pages/home/home').then((m) => m.Home),
-      },
       {
         path: 'login',
         title: 'Sign in | Movanta',
@@ -35,6 +35,12 @@ export const routes: Routes = [
         title: 'Choose a new password | Movanta',
         loadComponent: () =>
           import('./pages/auth/reset-password/reset-password').then((m) => m.ResetPassword),
+      },
+      {
+        path: 'verify-email',
+        title: 'Verify your email | Movanta',
+        loadComponent: () =>
+          import('./pages/auth/verify-email/verify-email').then((m) => m.VerifyEmail),
       },
     ],
   },

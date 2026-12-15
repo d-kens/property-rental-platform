@@ -1,6 +1,7 @@
 :root {
   --brand: #64264f;
   --brand-deep: #4c1b3c;
+  --brand-tint: #f3e8ef;
   --page: #f8f5f7;
   --surface: #ffffff;
   --ink: #1f1a1e;
@@ -65,6 +66,21 @@ button {
   outline-offset: 2px;
 }
 
+.logo {
+  display: inline-block;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 2rem;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.logo span {
+  color: var(--brand);
+}
+
 .lede {
   margin-top: 0.375rem;
   color: var(--ink-soft);
@@ -104,7 +120,24 @@ button {
   text-decoration: none;
 }
 
-.button:disabled {
+.button.secondary {
+  padding-block: calc(0.625rem - 1px);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.button.secondary:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.button.secondary:disabled {
+  border-color: var(--line);
+  color: var(--ink-faint);
+}
+
+.button:disabled:not(.secondary) {
   background: var(--ink-faint);
   cursor: progress;
 }
@@ -131,11 +164,23 @@ app-form-alert a:hover {
   text-underline-offset: 0.2em;
 }
 
-.aside {
+.below-form {
   margin-top: 1.25rem;
   color: var(--ink-soft);
   font-size: 0.9375rem;
   line-height: 1.5rem;
+  text-align: center;
+}
+
+.success {
+  margin-top: 1rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid #bfdccb;
+  border-radius: 8px;
+  background: #edf7f1;
+  color: #1b5e3b;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,7 +1,8 @@
 import { AuthPage } from '../../../testing/auth-page';
+import { JANE } from '../../../testing/users';
 
 describe('Login', () => {
-  it('signs in and opens the home page', async () => {
+  it('signs in and opens the dashboard', async () => {
     const page = await AuthPage.open('/login');
     await page.fill({ email: 'jane@example.com', password: 'secret123' });
     await page.submit();
@@ -9,7 +10,8 @@ describe('Login', () => {
     const body = await page.respond('/auth/login', { accessToken: 'token' });
 
     expect(body).toEqual({ email: 'jane@example.com', password: 'secret123' });
-    expect(page.router.url).toBe('/');
+    expect(page.router.url).toBe('/dashboard');
+    await page.respond('/auth/me', JANE);
     page.http.verify();
   });
 
@@ -38,8 +40,16 @@ describe('Login', () => {
     expect(page.router.url).toBe('/login');
   });
 
+  it('leads new people to sign up', async () => {
+    const page = await AuthPage.open('/login');
+    await page.click('Create an account');
+    expect(page.router.url).toBe('/register');
+  });
+
   it('shows and hides the password', async () => {
     const page = await AuthPage.open('/login');
+    expect(page.text).not.toContain('Show');
+    await page.fill({ password: 'secret123' });
     await page.click('Show');
     expect(page.input('password').type).toBe('text');
     await page.click('Hide');

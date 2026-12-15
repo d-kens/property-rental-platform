@@ -85,12 +85,12 @@ class PasswordResetIntegrationTest {
                 .andExpect(status().isAccepted())
                 .andExpect(content().string(""));
 
-        ArgumentCaptor<Map<String, Object>> payload = ArgumentCaptor.captor();
+        ArgumentCaptor<Map<String, String>> payload = ArgumentCaptor.captor();
         verify(novuClient, timeout(5000)).trigger(eq("PASSWORD_RESET"),
                 eq(new NovuSubscriber(jane.getId().toString(), "jane@example.com", "Jane", "Doe")), payload.capture());
-        assertThat(payload.getValue()).containsEntry("firstName", "Jane").containsEntry("expiresInMinutes", 30L);
+        assertThat(payload.getValue()).containsEntry("firstName", "Jane").containsEntry("expiresInMinutes", "30");
 
-        String rawToken = payload.getValue().get("resetUrl").toString().substring(RESET_URL_PREFIX.length());
+        String rawToken = payload.getValue().get("resetUrl").substring(RESET_URL_PREFIX.length());
         assertThat(passwordResetTokenRepository.findByTokenHash(rawToken)).isEmpty();
         PasswordResetToken stored = storedToken(rawToken);
         assertThat(stored.getUsedAt()).isNull();
@@ -211,10 +211,10 @@ class PasswordResetIntegrationTest {
 
     private String requestToken(int requestNumber) throws Exception {
         forgotPassword("jane@example.com").andExpect(status().isAccepted());
-        ArgumentCaptor<Map<String, Object>> payload = ArgumentCaptor.captor();
+        ArgumentCaptor<Map<String, String>> payload = ArgumentCaptor.captor();
         verify(novuClient, timeout(5000).times(requestNumber)).trigger(eq("PASSWORD_RESET"), any(), payload.capture());
-        List<Map<String, Object>> payloads = payload.getAllValues();
-        return payloads.getLast().get("resetUrl").toString().substring(RESET_URL_PREFIX.length());
+        List<Map<String, String>> payloads = payload.getAllValues();
+        return payloads.getLast().get("resetUrl").substring(RESET_URL_PREFIX.length());
     }
 
     private PasswordResetToken storedToken(String rawToken) {

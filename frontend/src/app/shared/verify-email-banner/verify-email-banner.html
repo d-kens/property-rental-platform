@@ -1,0 +1,15 @@
+<p aria-live="polite">
+  @if (error(); as message) {
+    {{ message }}
+  } @else if (state() === 'sent') {
+    We've sent another link to <strong>{{ email() }}</strong>. Check your spam folder if you can't
+    see it.
+  } @else {
+    <strong>Verify your email.</strong> Open the link we sent to {{ email() }}.
+  }
+</p>
+@if (state() !== 'sent') {
+  <button type="button" class="text-button" [disabled]="state() === 'sending'" (click)="resend()">
+    {{ state() === 'sending' ? 'Sending…' : 'Send again' }}
+  </button>
+}

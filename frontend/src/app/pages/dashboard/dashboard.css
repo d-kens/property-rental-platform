@@ -1,0 +1,31 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+  background: var(--surface);
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+main {
+  padding: 2rem 1.25rem;
+}
+
+app-form-alert:not(.empty) {
+  margin-bottom: 1.5rem;
+}
+
+@media (min-width: 64rem) {
+  header {
+    padding: 1rem 2.5rem;
+  }
+
+  main {
+    padding: 2.5rem;
+  }
+}

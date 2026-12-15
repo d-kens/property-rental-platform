@@ -4,6 +4,7 @@ import com.example.backend.auth.dto.LoginRequest;
 import com.example.backend.auth.dto.LoginResponse;
 import com.example.backend.auth.dto.RegisterRequest;
 import com.example.backend.auth.dto.UserResponse;
+import com.example.backend.auth.exception.AccountNotFoundException;
 import com.example.backend.auth.exception.AccountSuspendedException;
 import com.example.backend.auth.exception.EmailAlreadyRegisteredException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
@@ -49,6 +50,9 @@ class AuthServiceTest {
     @Mock
     private RefreshTokenRepository refreshTokenRepository;
 
+    @Mock
+    private EmailVerificationService emailVerificationService;
+
     @InjectMocks
     private AuthService authService;
 
@@ -77,6 +81,7 @@ class AuthServiceTest {
         assertThat(saved.getRoles()).containsExactly(Role.TENANT);
         assertThat(saved.getStatus()).isEqualTo(UserStatus.ACTIVE);
         assertThat(response.id()).isEqualTo(1L);
+        verify(emailVerificationService).sendLink(saved);
         assertThat(response.email()).isEqualTo("jane@example.com");
     }
 
@@ -276,6 +281,24 @@ class AuthServiceTest {
         authService.logout("unknown");
 
         verify(refreshTokenRepository, never()).revokeIfActive(anyLong(), any());
+    }
+
+    @Test
+    void currentUserReturnsAccountDetails() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(activeUser()));
+
+        UserResponse response = authService.currentUser(1L);
+
+        assertThat(response.id()).isEqualTo(1L);
+        assertThat(response.email()).isEqualTo("jane@example.com");
+        assertThat(response.emailVerified()).isFalse();
+    }
+
+    @Test
+    void currentUserRejectsDeletedAccount() {
+        when(userRepository.findById(1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.currentUser(1L)).isInstanceOf(AccountNotFoundException.class);
     }
 
     private void assertRefreshRejected(String rawToken) {

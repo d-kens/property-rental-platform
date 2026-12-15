@@ -14,7 +14,7 @@ public class NovuClient {
 
     private final RestClient novuRestClient;
 
-    public void trigger(String workflowId, NovuSubscriber subscriber, Map<String, Object> payload) {
+    public void trigger(String workflowId, NovuSubscriber subscriber, Map<String, String> payload) {
         JsonNode response = novuRestClient.post()
                 .uri("/v1/events/trigger")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -33,6 +33,6 @@ public class NovuClient {
         }
     }
 
-    private record TriggerRequest(String name, NovuSubscriber to, Map<String, Object> payload) {
+    private record TriggerRequest(String name, NovuSubscriber to, Map<String, String> payload) {
     }
 }

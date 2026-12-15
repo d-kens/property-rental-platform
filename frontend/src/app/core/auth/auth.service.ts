@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, firstValueFrom, map, switchMap, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { LoginRequest, LoginResponse, RegisterRequest } from './auth.models';
+import { LoginRequest, LoginResponse, RegisterRequest, User } from './auth.models';
 
 const AUTH_URL = `${environment.apiUrl}/auth`;
 const REFRESH_LOCK = 'movanta-refresh';
@@ -11,6 +11,7 @@ const REFRESH_LOCK = 'movanta-refresh';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly token = signal<string | null>(null);
+  private restoring: Promise<boolean> | null = null;
 
   readonly accessToken = this.token.asReadonly();
   readonly isSignedIn = computed(() => this.token() !== null);
@@ -38,11 +39,28 @@ export class AuthService {
       .pipe(tap(() => this.token.set(null)));
   }
 
+  verifyEmail(token: string): Observable<void> {
+    return this.http.post<void>(`${AUTH_URL}/verify-email`, { token });
+  }
+
+  resendVerification(): Observable<void> {
+    return this.http.post<void>(`${AUTH_URL}/resend-verification`, null);
+  }
+
+  currentUser(): Observable<User> {
+    return this.http.get<User>(`${AUTH_URL}/me`);
+  }
+
   logout(): Observable<void> {
     return this.http.post<void>(`${AUTH_URL}/logout`, null).pipe(tap(() => this.token.set(null)));
   }
 
-  async restoreSession(): Promise<boolean> {
+  restoreSession(): Promise<boolean> {
+    this.restoring ??= this.refresh().finally(() => (this.restoring = null));
+    return this.restoring;
+  }
+
+  private async refresh(): Promise<boolean> {
     try {
       await this.oneTabAtATime(async () => {
         const response = await firstValueFrom(

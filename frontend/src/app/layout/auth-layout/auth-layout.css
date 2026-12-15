@@ -6,21 +6,6 @@
   padding: 1.5rem 1.25rem 2.5rem;
 }
 
-.logo {
-  display: inline-block;
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 2rem;
-  letter-spacing: -0.02em;
-  text-decoration: none;
-}
-
-.logo span {
-  color: var(--brand);
-}
-
 main {
   margin-top: 2rem;
 }
@@ -117,5 +102,11 @@ dd {
     border-radius: 16px;
     background: var(--brand);
     color: #ffffff;
+  }
+}
+
+@media (min-width: 100rem) {
+  .panel {
+    max-width: 25rem;
   }
 }

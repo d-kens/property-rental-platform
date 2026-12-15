@@ -4,6 +4,7 @@ import com.example.backend.auth.dto.LoginRequest;
 import com.example.backend.auth.dto.LoginResponse;
 import com.example.backend.auth.dto.RegisterRequest;
 import com.example.backend.auth.dto.UserResponse;
+import com.example.backend.auth.exception.AccountNotFoundException;
 import com.example.backend.auth.exception.AccountSuspendedException;
 import com.example.backend.auth.exception.EmailAlreadyRegisteredException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
@@ -30,6 +31,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final EmailVerificationService emailVerificationService;
 
     @Transactional
     public UserResponse register(RegisterRequest request) {
@@ -51,7 +53,16 @@ public class AuthService {
         user.setPhoneNumber(phoneNumber);
         user.setRoles(Set.of(Role.TENANT));
 
-        return UserResponse.from(userRepository.save(user));
+        User saved = userRepository.save(user);
+        emailVerificationService.sendLink(saved);
+        return UserResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public UserResponse currentUser(Long userId) {
+        return userRepository.findById(userId)
+                .map(UserResponse::from)
+                .orElseThrow(AccountNotFoundException::new);
     }
 
     @Transactional

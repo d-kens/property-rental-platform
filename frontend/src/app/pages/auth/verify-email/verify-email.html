@@ -1,0 +1,36 @@
+<div aria-live="polite">
+  @switch (state()) {
+    @case ('verifying') {
+      <app-status-icon name="mail" />
+      <h1>Verifying your email…</h1>
+      <p class="lede">This only takes a moment.</p>
+    }
+    @case ('verified') {
+      <app-status-icon name="check" />
+      <h1>Email verified</h1>
+      <p class="lede">Thanks for confirming your address.</p>
+      <div class="form">
+        <a routerLink="/dashboard" class="button">Go to dashboard</a>
+      </div>
+    }
+    @case ('invalid') {
+      <app-status-icon name="problem" />
+      <h1>This link no longer works</h1>
+      <p class="lede">
+        Verification links expire after 24 hours. Go to your dashboard and choose “Send again” to
+        get a new one.
+      </p>
+      <div class="form">
+        <a routerLink="/dashboard" class="button">Go to dashboard</a>
+      </div>
+    }
+    @case ('failed') {
+      <app-status-icon name="problem" />
+      <h1>We couldn't verify your email</h1>
+      <div class="form">
+        <app-form-alert [message]="error()" />
+        <button type="button" class="button" (click)="verify()">Try again</button>
+      </div>
+    }
+  }
+</div>
