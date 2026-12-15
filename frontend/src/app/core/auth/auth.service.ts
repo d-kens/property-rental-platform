@@ -1,9 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, firstValueFrom, map, switchMap, tap } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { LoginRequest, LoginResponse, RegisterRequest } from './auth.models';
 
-const AUTH_URL = '/api/auth';
+const AUTH_URL = `${environment.apiUrl}/auth`;
 const REFRESH_LOCK = 'movanta-refresh';
 
 @Injectable({ providedIn: 'root' })
