@@ -1,0 +1,37 @@
+<h1>Sign in</h1>
+@if (passwordUpdated) {
+  <p class="lede" role="status">Password updated. Sign in with your new password.</p>
+} @else {
+  <p class="lede">New to Movanta? <a routerLink="/register">Create an account</a></p>
+}
+
+<form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <app-text-field
+    fieldId="email"
+    label="Email"
+    type="email"
+    autocomplete="username"
+    requiredMessage="Enter your email address"
+    [control]="form.controls.email"
+    [submitted]="submitted()"
+    [rejected]="rejected()"
+  />
+  <app-text-field
+    fieldId="password"
+    label="Password"
+    type="password"
+    autocomplete="current-password"
+    requiredMessage="Enter your password"
+    [control]="form.controls.password"
+    [submitted]="submitted()"
+    [rejected]="rejected()"
+  >
+    <a routerLink="/forgot-password" [state]="{ email: form.controls.email.value }"
+      >Forgot password?</a
+    >
+  </app-text-field>
+  <app-form-alert [message]="error()" />
+  <button type="submit" class="button" [disabled]="submitting()">
+    {{ submitting() ? 'Signing in…' : 'Sign in' }}
+  </button>
+</form>

@@ -1,0 +1,121 @@
+.panel {
+  width: 100%;
+  max-width: 27.5rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 2.5rem;
+}
+
+.logo {
+  display: inline-block;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 2rem;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.logo span {
+  color: var(--brand);
+}
+
+main {
+  margin-top: 2rem;
+}
+
+aside {
+  display: none;
+}
+
+.headline {
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 4.8vw, 8rem);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+
+.headline span {
+  display: block;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  max-width: 44rem;
+  margin: 0;
+}
+
+dt {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+}
+
+dd {
+  max-width: 19rem;
+  margin: 0.25rem 0 0;
+  line-height: 1.625rem;
+}
+
+@media (min-width: 40rem) {
+  .panel {
+    padding: clamp(1.5rem, 20vh - 5.5rem, 10rem) 0 2.5rem;
+  }
+
+  main {
+    margin-top: 1.25rem;
+    padding: 2.25rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+}
+
+@media (min-width: 64rem) {
+  :host {
+    display: grid;
+    grid-template-columns: minmax(28rem, 5fr) 7fr;
+    min-height: 100dvh;
+    background: var(--surface);
+  }
+
+  .panel {
+    display: grid;
+    grid-template-rows: minmax(5rem, 1fr) auto minmax(2.5rem, 1fr);
+    max-width: 23rem;
+    padding: 0;
+  }
+
+  .logo {
+    align-self: start;
+    justify-self: start;
+    margin-top: 2rem;
+  }
+
+  main {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  aside {
+    position: sticky;
+    top: 1rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 3rem;
+    height: calc(100dvh - 2rem);
+    margin: 1rem 1rem 1rem 0;
+    padding: clamp(2rem, 4vw, 5rem);
+    border-radius: 16px;
+    background: var(--brand);
+    color: #ffffff;
+  }
+}
