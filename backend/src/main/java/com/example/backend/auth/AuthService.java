@@ -81,7 +81,7 @@ public class AuthService {
         }
 
         RefreshToken refreshToken = refreshTokenRepository
-                .findByTokenHash(tokenService.hashRefreshToken(rawRefreshToken))
+                .findByTokenHash(tokenService.hashToken(rawRefreshToken))
                 .orElseThrow(InvalidRefreshTokenException::new);
         User user = refreshToken.getUser();
         LocalDateTime now = LocalDateTime.now();
@@ -113,7 +113,7 @@ public class AuthService {
             return;
         }
 
-        refreshTokenRepository.findByTokenHash(tokenService.hashRefreshToken(rawRefreshToken))
+        refreshTokenRepository.findByTokenHash(tokenService.hashToken(rawRefreshToken))
                 .ifPresent(token -> refreshTokenRepository.revokeIfActive(token.getId(), LocalDateTime.now()));
     }
 

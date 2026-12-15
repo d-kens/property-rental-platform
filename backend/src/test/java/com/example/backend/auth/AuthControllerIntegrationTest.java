@@ -127,7 +127,7 @@ class AuthControllerIntegrationTest {
         assertThat(cookie.getPath()).isEqualTo("/api/auth");
         assertThat(cookie.getMaxAge()).isEqualTo(604800);
 
-        RefreshToken stored = refreshTokenRepository.findByTokenHash(tokenService.hashRefreshToken(cookie.getValue()))
+        RefreshToken stored = refreshTokenRepository.findByTokenHash(tokenService.hashToken(cookie.getValue()))
                 .orElseThrow();
         assertThat(stored.getRevokedAt()).isNull();
     }
@@ -314,7 +314,7 @@ class AuthControllerIntegrationTest {
     }
 
     private RefreshToken storedToken(Cookie cookie) {
-        return refreshTokenRepository.findByTokenHash(tokenService.hashRefreshToken(cookie.getValue())).orElseThrow();
+        return refreshTokenRepository.findByTokenHash(tokenService.hashToken(cookie.getValue())).orElseThrow();
     }
 
     private ResultActions login(String email, String password) throws Exception {

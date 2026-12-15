@@ -11,3 +11,5 @@ spring:
 app:
   cookie:
     secure: false
+  password-reset:
+    url: http://localhost:4200/reset-password

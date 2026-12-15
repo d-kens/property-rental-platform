@@ -77,7 +77,7 @@ class TokenServiceTest {
 
         assertThat(rawToken).hasSize(43).matches("[A-Za-z0-9_-]+");
         assertThat(saved.getUser()).isSameAs(user);
-        assertThat(saved.getTokenHash()).isEqualTo(tokenService.hashRefreshToken(rawToken)).isNotEqualTo(rawToken);
+        assertThat(saved.getTokenHash()).isEqualTo(tokenService.hashToken(rawToken)).isNotEqualTo(rawToken);
         assertThat(saved.getExpiresAt()).isCloseTo(LocalDateTime.now().plusDays(7), within(Duration.ofSeconds(5)));
         assertThat(saved.getRevokedAt()).isNull();
     }
@@ -91,7 +91,7 @@ class TokenServiceTest {
 
     @Test
     void hashesRefreshTokenAsSha256Hex() {
-        assertThat(tokenService.hashRefreshToken("abc"))
+        assertThat(tokenService.hashToken("abc"))
                 .isEqualTo("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     }
 }

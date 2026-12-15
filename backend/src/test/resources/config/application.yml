@@ -1,0 +1,4 @@
+novu:
+  api:
+    url: http://localhost:1
+    key: test-key
