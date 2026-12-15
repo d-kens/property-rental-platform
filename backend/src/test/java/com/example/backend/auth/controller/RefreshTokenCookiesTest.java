@@ -1,4 +1,4 @@
-package com.example.backend.auth;
+package com.example.backend.auth.controller;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseCookie;

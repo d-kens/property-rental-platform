@@ -1,6 +1,7 @@
-package com.example.backend.notification;
+package com.example.backend.notification.client;
 
 import com.example.backend.notification.dto.NovuSubscriber;
+import com.example.backend.notification.exception.NovuTriggerException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;

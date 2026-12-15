@@ -1,8 +1,8 @@
 package com.example.backend.auth.service;
 
-import com.example.backend.auth.PasswordResetRequested;
-import com.example.backend.auth.PasswordUpdated;
 import com.example.backend.auth.entity.PasswordResetToken;
+import com.example.backend.auth.event.PasswordResetRequested;
+import com.example.backend.auth.event.PasswordUpdated;
 import com.example.backend.auth.exception.InvalidPasswordResetTokenException;
 import com.example.backend.auth.repository.PasswordResetTokenRepository;
 import com.example.backend.auth.repository.RefreshTokenRepository;

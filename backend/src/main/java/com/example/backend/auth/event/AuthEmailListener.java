@@ -1,10 +1,10 @@
-package com.example.backend.auth;
+package com.example.backend.auth.event;
 
 import com.example.backend.config.EmailVerificationProperties;
 import com.example.backend.config.PasswordResetProperties;
-import com.example.backend.notification.NovuClient;
-import com.example.backend.notification.NovuTriggerException;
+import com.example.backend.notification.client.NovuClient;
 import com.example.backend.notification.dto.NovuSubscriber;
+import com.example.backend.notification.exception.NovuTriggerException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;

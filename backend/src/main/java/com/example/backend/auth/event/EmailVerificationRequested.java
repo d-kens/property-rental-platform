@@ -1,4 +1,4 @@
-package com.example.backend.auth;
+package com.example.backend.auth.event;
 
 public record EmailVerificationRequested(
         Long userId,

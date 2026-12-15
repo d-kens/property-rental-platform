@@ -1,4 +1,4 @@
-package com.example.backend.auth;
+package com.example.backend.auth.controller;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;

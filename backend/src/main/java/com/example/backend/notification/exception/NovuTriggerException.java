@@ -1,4 +1,4 @@
-package com.example.backend.notification;
+package com.example.backend.notification.exception;
 
 public class NovuTriggerException extends RuntimeException {
 

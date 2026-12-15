@@ -1,6 +1,5 @@
 package com.example.backend.auth.controller;
 
-import com.example.backend.auth.RefreshTokenCookies;
 import com.example.backend.auth.dto.AuthTokens;
 import com.example.backend.auth.dto.LoginRequest;
 import com.example.backend.auth.dto.LoginResponse;

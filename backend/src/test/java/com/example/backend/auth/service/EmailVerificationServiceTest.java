@@ -1,7 +1,7 @@
 package com.example.backend.auth.service;
 
-import com.example.backend.auth.EmailVerificationRequested;
 import com.example.backend.auth.entity.EmailVerificationToken;
+import com.example.backend.auth.event.EmailVerificationRequested;
 import com.example.backend.auth.exception.AccountNotFoundException;
 import com.example.backend.auth.exception.EmailLimitReachedException;
 import com.example.backend.auth.exception.InvalidEmailVerificationTokenException;
