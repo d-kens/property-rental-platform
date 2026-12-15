@@ -6,6 +6,7 @@ import org.springframework.scheduling.annotation.EnableAsync;
 
 @Configuration
 @EnableAsync
-@EnableConfigurationProperties({PasswordResetProperties.class, EmailVerificationProperties.class})
+@EnableConfigurationProperties({
+        PasswordResetProperties.class, EmailVerificationProperties.class, EmailLimitProperties.class})
 public class AuthEmailConfig {
 }

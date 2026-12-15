@@ -24,3 +24,7 @@ export interface User {
   lastName: string;
   emailVerified: boolean;
 }
+
+export interface EmailSentResponse {
+  retryAfterSeconds: number;
+}

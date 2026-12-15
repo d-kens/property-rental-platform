@@ -1,7 +1,9 @@
 package com.example.backend.auth;
 
 import com.example.backend.auth.exception.AccountNotFoundException;
+import com.example.backend.auth.exception.EmailLimitReachedException;
 import com.example.backend.auth.exception.InvalidEmailVerificationTokenException;
+import com.example.backend.config.EmailLimitProperties;
 import com.example.backend.config.EmailVerificationProperties;
 import com.example.backend.user.User;
 import com.example.backend.user.UserRepository;
@@ -15,12 +17,15 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -47,7 +52,8 @@ class EmailVerificationServiceTest {
         EmailVerificationProperties properties = new EmailVerificationProperties(
                 Duration.ofHours(24), "http://localhost:4200/verify-email");
         emailVerificationService = new EmailVerificationService(
-                userRepository, emailVerificationTokenRepository, tokenService, properties, eventPublisher);
+                userRepository, emailVerificationTokenRepository, tokenService, properties, eventPublisher,
+                new EmailLimiter(new EmailLimitProperties(Duration.ofMinutes(1), 5)));
     }
 
     @Test
@@ -71,19 +77,20 @@ class EmailVerificationServiceTest {
 
     @Test
     void resendLinkSendsToUnverifiedUser() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(jane(false)));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(jane(false)));
         when(tokenService.generateOpaqueToken()).thenReturn("raw");
         when(tokenService.hashToken("raw")).thenReturn("hash");
 
-        emailVerificationService.resendLink(1L);
+        Duration wait = emailVerificationService.resendLink(1L);
 
+        assertThat(wait).isEqualTo(Duration.ofMinutes(1));
         verify(eventPublisher).publishEvent(
                 new EmailVerificationRequested(1L, "jane@example.com", "Jane", "Doe", "raw"));
     }
 
     @Test
     void resendLinkDoesNothingForVerifiedUser() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(jane(true)));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(jane(true)));
 
         emailVerificationService.resendLink(1L);
 
@@ -91,8 +98,20 @@ class EmailVerificationServiceTest {
     }
 
     @Test
+    void resendLinkTooSoonSaysHowLongToWait() {
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(jane(false)));
+        when(emailVerificationTokenRepository.findSentTimes(eq(1L), any()))
+                .thenReturn(List.of(LocalDateTime.now().minusSeconds(20)));
+
+        assertThatThrownBy(() -> emailVerificationService.resendLink(1L))
+                .isInstanceOfSatisfying(EmailLimitReachedException.class,
+                        e -> assertThat(e.getRetryAfterSeconds()).isBetween(35L, 40L));
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
     void resendLinkRejectsDeletedAccount() {
-        when(userRepository.findById(1L)).thenReturn(Optional.empty());
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> emailVerificationService.resendLink(1L))
                 .isInstanceOf(AccountNotFoundException.class);

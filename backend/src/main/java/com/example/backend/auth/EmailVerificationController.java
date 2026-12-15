@@ -1,5 +1,6 @@
 package com.example.backend.auth;
 
+import com.example.backend.auth.dto.EmailSentResponse;
 import com.example.backend.auth.dto.VerifyEmailRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +28,8 @@ public class EmailVerificationController {
 
     @PostMapping("/resend-verification")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public void resendVerification(@AuthenticationPrincipal Jwt jwt) {
-        emailVerificationService.resendLink(Long.valueOf(jwt.getSubject()));
+    public EmailSentResponse resendVerification(@AuthenticationPrincipal Jwt jwt) {
+        Long userId = Long.valueOf(jwt.getSubject());
+        return new EmailSentResponse(emailVerificationService.resendLink(userId).toSeconds());
     }
 }

@@ -15,6 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -25,6 +26,9 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.after;
@@ -54,6 +58,9 @@ class EmailVerificationIntegrationTest {
 
     @Autowired
     private TokenService tokenService;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @MockitoBean
     private NovuClient novuClient;
@@ -119,13 +126,28 @@ class EmailVerificationIntegrationTest {
     void resendEmailsAnotherWorkingLink() throws Exception {
         register();
         String first = latestToken(1);
+        letMinutesPass(2);
 
-        resend(accessToken()).andExpect(status().isAccepted());
+        resend(accessToken())
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.retryAfterSeconds").value(60));
 
         String second = latestToken(2);
         assertThat(second).isNotEqualTo(first);
         verifyEmail(second).andExpect(status().isNoContent());
         assertThat(jane().isEmailVerified()).isTrue();
+    }
+
+    @Test
+    void resendRightAfterSignUpSaysHowLongToWait() throws Exception {
+        register();
+        latestToken(1);
+
+        resend(accessToken())
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.retryAfterSeconds").value(allOf(greaterThan(0), lessThanOrEqualTo(60))));
+
+        verify(novuClient, after(300).times(1)).trigger(any(), any(), any());
     }
 
     @Test
@@ -226,5 +248,9 @@ class EmailVerificationIntegrationTest {
 
     private ResultActions postJson(String path, String body) throws Exception {
         return mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private void letMinutesPass(int minutes) {
+        jdbcTemplate.update("update email_verification_tokens set created_at = created_at - interval ? minute", minutes);
     }
 }

@@ -1,6 +1,7 @@
 package com.example.backend.auth;
 
 import com.example.backend.auth.exception.AccountNotFoundException;
+import com.example.backend.auth.exception.EmailLimitReachedException;
 import com.example.backend.auth.exception.InvalidEmailVerificationTokenException;
 import com.example.backend.config.SecurityConfig;
 import com.example.backend.config.SecurityErrorHandler;
@@ -14,9 +15,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.time.Duration;
+
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -62,10 +66,21 @@ class EmailVerificationControllerTest {
 
     @Test
     void resendUsesSignedInUser() throws Exception {
-        mockMvc.perform(post("/api/auth/resend-verification").with(jwt().jwt(token -> token.subject("42"))))
-                .andExpect(status().isAccepted());
+        when(emailVerificationService.resendLink(42L)).thenReturn(Duration.ofMinutes(1));
 
-        verify(emailVerificationService).resendLink(42L);
+        mockMvc.perform(post("/api/auth/resend-verification").with(jwt().jwt(token -> token.subject("42"))))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.retryAfterSeconds").value(60));
+    }
+
+    @Test
+    void resendTooSoonSaysHowLongToWait() throws Exception {
+        when(emailVerificationService.resendLink(42L))
+                .thenThrow(new EmailLimitReachedException(Duration.ofSeconds(40)));
+
+        mockMvc.perform(post("/api/auth/resend-verification").with(jwt().jwt(token -> token.subject("42"))))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.retryAfterSeconds").value(40));
     }
 
     @Test

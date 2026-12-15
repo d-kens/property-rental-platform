@@ -1,6 +1,7 @@
 package com.example.backend.auth;
 
 import com.example.backend.auth.exception.AccountNotFoundException;
+import com.example.backend.auth.exception.EmailLimitReachedException;
 import com.example.backend.auth.exception.InvalidEmailVerificationTokenException;
 import com.example.backend.config.EmailVerificationProperties;
 import com.example.backend.user.User;
@@ -10,7 +11,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -21,6 +24,7 @@ public class EmailVerificationService {
     private final TokenService tokenService;
     private final EmailVerificationProperties properties;
     private final ApplicationEventPublisher eventPublisher;
+    private final EmailLimiter emailLimiter;
 
     @Transactional
     public void sendLink(User user) {
@@ -36,12 +40,22 @@ public class EmailVerificationService {
     }
 
     @Transactional
-    public void resendLink(Long userId) {
-        User user = userRepository.findById(userId).orElseThrow(AccountNotFoundException::new);
+    public Duration resendLink(Long userId) {
+        User user = userRepository.findByIdForUpdate(userId).orElseThrow(AccountNotFoundException::new);
         if (user.isEmailVerified()) {
-            return;
+            return emailLimiter.waitAfterSending();
         }
+
+        LocalDateTime now = LocalDateTime.now();
+        List<LocalDateTime> sent = emailVerificationTokenRepository.findSentTimes(
+                userId, emailLimiter.countedSince(now));
+        Duration timeUntilAllowed = emailLimiter.timeUntilAllowed(sent, now);
+        if (timeUntilAllowed.isPositive()) {
+            throw new EmailLimitReachedException(timeUntilAllowed);
+        }
+
         sendLink(user);
+        return emailLimiter.waitAfterSending();
     }
 
     @Transactional

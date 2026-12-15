@@ -5,6 +5,7 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { genericErrorMessage } from '../../../core/http/problem-detail';
 import { focusFirstInvalid } from '../../../shared/forms/focus-first-invalid';
+import { Countdown } from '../../../shared/countdown/countdown';
 import { FormAlert } from '../../../shared/forms/form-alert';
 import { TextField } from '../../../shared/forms/text-field';
 import { emailValidators } from '../../../shared/forms/validators';
@@ -28,6 +29,7 @@ export class ForgotPassword {
   protected readonly error = signal<string | null>(null);
   protected readonly sentTo = signal<string | null>(null);
   protected readonly resent = signal(false);
+  protected readonly wait = new Countdown();
 
   protected submit(): void {
     if (this.submitting()) {
@@ -45,15 +47,15 @@ export class ForgotPassword {
 
   protected send(email: string): void {
     this.error.set(null);
-    this.resent.set(false);
     this.submitting.set(true);
     this.auth
       .forgotPassword(email)
       .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
-        next: () => {
+        next: ({ retryAfterSeconds }) => {
           this.resent.set(this.sentTo() !== null);
           this.sentTo.set(email);
+          this.wait.start(retryAfterSeconds);
         },
         error: (error) => this.error.set(genericErrorMessage(error)),
       });
@@ -63,5 +65,6 @@ export class ForgotPassword {
     this.error.set(null);
     this.resent.set(false);
     this.sentTo.set(null);
+    this.wait.stop();
   }
 }

@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface PasswordResetTokenRepository extends JpaRepository<PasswordResetToken, Long> {
@@ -27,4 +28,11 @@ public interface PasswordResetTokenRepository extends JpaRepository<PasswordRese
             where t.user.id = :userId and t.usedAt is null
             """)
     int markAllUsedByUserId(@Param("userId") Long userId, @Param("usedAt") LocalDateTime usedAt);
+
+    @Query("""
+            select t.createdAt from PasswordResetToken t
+            where t.user.id = :userId and t.createdAt > :since
+            order by t.createdAt desc
+            """)
+    List<LocalDateTime> findSentTimes(@Param("userId") Long userId, @Param("since") LocalDateTime since);
 }

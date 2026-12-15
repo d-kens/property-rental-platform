@@ -133,6 +133,8 @@ button {
 }
 
 .button.secondary:disabled {
+  cursor: default;
+  font-variant-numeric: tabular-nums;
   border-color: var(--line);
   color: var(--ink-faint);
 }

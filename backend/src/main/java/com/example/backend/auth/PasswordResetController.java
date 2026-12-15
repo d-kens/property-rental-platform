@@ -1,5 +1,6 @@
 package com.example.backend.auth;
 
+import com.example.backend.auth.dto.EmailSentResponse;
 import com.example.backend.auth.dto.ForgotPasswordRequest;
 import com.example.backend.auth.dto.ResetPasswordRequest;
 import jakarta.validation.Valid;
@@ -20,8 +21,8 @@ public class PasswordResetController {
 
     @PostMapping("/forgot-password")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public void forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
-        passwordResetService.requestReset(request.email());
+    public EmailSentResponse forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        return new EmailSentResponse(passwordResetService.requestReset(request.email()).toSeconds());
     }
 
     @PostMapping("/reset-password")
