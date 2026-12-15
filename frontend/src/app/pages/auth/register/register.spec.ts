@@ -1,3 +1,4 @@
+import { environment } from '../../../../environments/environment';
 import { AuthPage } from '../../../testing/auth-page';
 
 const JANE = {
@@ -13,8 +14,8 @@ describe('Register', () => {
     await page.fill(JANE);
     await page.submit();
 
-    const body = await page.respond('/api/auth/register', { id: 1 }, 201);
-    await page.respond('/api/auth/login', { accessToken: 'token' });
+    const body = await page.respond('/auth/register', { id: 1 }, 201);
+    await page.respond('/auth/login', { accessToken: 'token' });
 
     expect(body).toEqual({ ...JANE, phoneNumber: null });
     expect(page.router.url).toBe('/');
@@ -31,7 +32,7 @@ describe('Register', () => {
     await page.fill({ ...JANE, phoneNumber });
     await page.submit();
 
-    expect(page.http.match('/api/auth/register')).toHaveLength(accepted ? 1 : 0);
+    expect(page.http.match(`${environment.apiUrl}/auth/register`)).toHaveLength(accepted ? 1 : 0);
     expect(page.text.includes('Enter a Kenyan mobile number')).toBe(!accepted);
   });
 
@@ -48,7 +49,7 @@ describe('Register', () => {
     const page = await AuthPage.open('/register');
     await page.fill(JANE);
     await page.submit();
-    await page.respond('/api/auth/register', { detail: 'Email is already registered' }, 409);
+    await page.respond('/auth/register', { detail: 'Email is already registered' }, 409);
 
     expect(page.text).toContain('This email already has an account.');
     expect(page.input('email').getAttribute('aria-invalid')).toBe('true');
@@ -62,7 +63,7 @@ describe('Register', () => {
     const page = await AuthPage.open('/register');
     await page.fill({ ...JANE, phoneNumber: '0712345678' });
     await page.submit();
-    await page.respond('/api/auth/register', { detail: 'Phone number is already registered' }, 409);
+    await page.respond('/auth/register', { detail: 'Phone number is already registered' }, 409);
 
     expect(page.text).toContain('Another account uses this phone number');
     expect(page.input('phoneNumber').getAttribute('aria-invalid')).toBe('true');

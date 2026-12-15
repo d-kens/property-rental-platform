@@ -11,5 +11,7 @@ spring:
 app:
   cookie:
     secure: false
+  cors:
+    allowed-origins: http://localhost:4200
   password-reset:
     url: http://localhost:4200/reset-password

@@ -8,7 +8,7 @@ describe('ResetPassword', () => {
     await page.fill({ newPassword: 'new-secret123' });
     await page.submit();
 
-    const body = await page.respond('/api/auth/reset-password', null, 204);
+    const body = await page.respond('/auth/reset-password', null, 204);
 
     expect(body).toEqual({ token: 'abc', newPassword: 'new-secret123' });
     expect(page.router.url).toBe('/login');
@@ -24,7 +24,7 @@ describe('ResetPassword', () => {
     const page = await AuthPage.open('/reset-password?token=used');
     await page.fill({ newPassword: 'new-secret123' });
     await page.submit();
-    await page.respond('/api/auth/reset-password', { detail: 'invalid' }, 400);
+    await page.respond('/auth/reset-password', { detail: 'invalid' }, 400);
 
     expect(page.text).toContain('This link no longer works');
     await page.click('Send a new link');

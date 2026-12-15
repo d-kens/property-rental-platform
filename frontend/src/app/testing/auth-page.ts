@@ -1,9 +1,11 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { environment } from '../../environments/environment';
 import { routes } from '../app.routes';
+import { credentialsInterceptor } from '../core/http/credentials.interceptor';
 
 export class AuthPage {
   readonly http = TestBed.inject(HttpTestingController);
@@ -13,7 +15,11 @@ export class AuthPage {
 
   static async open(url: string): Promise<AuthPage> {
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(withInterceptors([credentialsInterceptor])),
+        provideHttpClientTesting(),
+      ],
     });
     const page = new AuthPage(await RouterTestingHarness.create(url));
     await page.settle();
@@ -49,8 +55,9 @@ export class AuthPage {
     await this.settle();
   }
 
-  async respond(url: string, body: object | null, status = 200): Promise<unknown> {
-    const request = this.http.expectOne(url);
+  async respond(path: string, body: object | null, status = 200): Promise<unknown> {
+    const request = this.http.expectOne(`${environment.apiUrl}${path}`);
+    expect(request.request.withCredentials).toBe(true);
     request.flush(body, { status, statusText: 'status' });
     await this.settle();
     return request.request.body;

@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import { routes } from '../../app.routes';
 
 describe('authGuard', () => {
@@ -12,7 +13,7 @@ describe('authGuard', () => {
     const router = TestBed.inject(Router);
     const navigation = router.navigateByUrl('/');
     const http = TestBed.inject(HttpTestingController);
-    const request = await vi.waitFor(() => http.expectOne('/api/auth/refresh'));
+    const request = await vi.waitFor(() => http.expectOne(`${environment.apiUrl}/auth/refresh`));
     request.flush({ accessToken: 'token' }, { status, statusText: 'status' });
     await navigation;
     http.verify();
