@@ -12,7 +12,7 @@ describe('ResetPassword', () => {
 
     expect(body).toEqual({ token: 'abc', newPassword: 'new-secret123' });
     expect(page.router.url).toBe('/login');
-    expect(page.text).toContain('Password updated. Sign in with your new password.');
+    expect(page.text).toContain('Password updated. You can now sign in.');
   });
 
   it('removes the token from the address bar', async () => {
@@ -27,7 +27,7 @@ describe('ResetPassword', () => {
     await page.respond('/auth/reset-password', { detail: 'invalid' }, 400);
 
     expect(page.text).toContain('This link no longer works');
-    await page.click('Send a new link');
+    await page.click('Get a new link');
     expect(page.router.url).toBe('/forgot-password');
   });
 

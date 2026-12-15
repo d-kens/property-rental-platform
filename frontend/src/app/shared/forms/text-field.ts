@@ -36,6 +36,11 @@ export class TextField {
     return this.submitted() && errors ? this.messageFor(errors) : null;
   });
 
+  protected readonly hasValue = computed(() => {
+    this.controlEvent();
+    return this.control().value !== '';
+  });
+
   private messageFor(errors: ValidationErrors): string {
     if (errors['required']) {
       return this.requiredMessage();

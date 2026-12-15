@@ -56,7 +56,7 @@ export class Register {
       .register({ ...value, phoneNumber: value.phoneNumber.trim() || null })
       .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
-        next: () => this.router.navigateByUrl('/'),
+        next: () => this.router.navigateByUrl('/dashboard'),
         error: (error) => this.showError(error),
       });
   }

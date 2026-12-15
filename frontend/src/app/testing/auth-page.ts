@@ -5,11 +5,13 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { environment } from '../../environments/environment';
 import { routes } from '../app.routes';
+import { authInterceptor } from '../core/auth/auth.interceptor';
 import { credentialsInterceptor } from '../core/http/credentials.interceptor';
 
 export class AuthPage {
   readonly http = TestBed.inject(HttpTestingController);
   readonly router = TestBed.inject(Router);
+  lastAuthorization: string | null = null;
 
   private constructor(private readonly harness: RouterTestingHarness) {}
 
@@ -17,7 +19,7 @@ export class AuthPage {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
-        provideHttpClient(withInterceptors([credentialsInterceptor])),
+        provideHttpClient(withInterceptors([authInterceptor, credentialsInterceptor])),
         provideHttpClientTesting(),
       ],
     });
@@ -58,6 +60,7 @@ export class AuthPage {
   async respond(path: string, body: object | null, status = 200): Promise<unknown> {
     const request = this.http.expectOne(`${environment.apiUrl}${path}`);
     expect(request.request.withCredentials).toBe(true);
+    this.lastAuthorization = request.request.headers.get('Authorization');
     request.flush(body, { status, statusText: 'status' });
     await this.settle();
     return request.request.body;

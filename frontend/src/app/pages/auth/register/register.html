@@ -1,5 +1,4 @@
 <h1>Create your account</h1>
-<p class="lede">Already have one? <a routerLink="/login">Sign in</a></p>
 
 <form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <div class="names">
@@ -60,3 +59,5 @@
     {{ submitting() ? 'Creating account…' : 'Create account' }}
   </button>
 </form>
+
+<p class="below-form">Already have an account? <a routerLink="/login">Sign in</a></p>

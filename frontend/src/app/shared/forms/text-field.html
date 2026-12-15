@@ -12,7 +12,7 @@
     [attr.aria-describedby]="fieldId() + '-message'"
     [class.has-toggle]="type() === 'password'"
   />
-  @if (type() === 'password') {
+  @if (type() === 'password' && hasValue()) {
     <button
       type="button"
       class="toggle"

@@ -1,8 +1,6 @@
 <h1>Sign in</h1>
 @if (passwordUpdated) {
-  <p class="lede" role="status">Password updated. Sign in with your new password.</p>
-} @else {
-  <p class="lede">New to Movanta? <a routerLink="/register">Create an account</a></p>
+  <p class="success" role="status">Password updated. You can now sign in.</p>
 }
 
 <form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
@@ -35,3 +33,5 @@
     {{ submitting() ? 'Signing in…' : 'Sign in' }}
   </button>
 </form>
+
+<p class="below-form">New to Movanta? <a routerLink="/register">Create an account</a></p>

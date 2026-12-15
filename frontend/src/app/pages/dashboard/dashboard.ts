@@ -1,27 +1,23 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
-import { finalize } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
+import { catchError, finalize, of } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { genericErrorMessage } from '../../core/http/problem-detail';
 import { FormAlert } from '../../shared/forms/form-alert';
+import { VerifyEmailBanner } from '../../shared/verify-email-banner/verify-email-banner';
 
 @Component({
-  selector: 'app-home',
-  imports: [FormAlert],
-  template: `
-    <h1>You're signed in</h1>
-    <div class="form">
-      <app-form-alert [message]="error()" />
-      <button type="button" class="button" [disabled]="signingOut()" (click)="signOut()">
-        {{ signingOut() ? 'Signing out…' : 'Sign out' }}
-      </button>
-    </div>
-  `,
+  selector: 'app-dashboard',
+  imports: [RouterLink, FormAlert, VerifyEmailBanner],
+  templateUrl: './dashboard.html',
+  styleUrl: './dashboard.css',
 })
-export class Home {
+export class Dashboard {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
+  protected readonly user = toSignal(this.auth.currentUser().pipe(catchError(() => of(null))));
   protected readonly signingOut = signal(false);
   protected readonly error = signal<string | null>(null);
 

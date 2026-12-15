@@ -18,7 +18,7 @@ describe('Register', () => {
     await page.respond('/auth/login', { accessToken: 'token' });
 
     expect(body).toEqual({ ...JANE, phoneNumber: null });
-    expect(page.router.url).toBe('/');
+    expect(page.router.url).toBe('/dashboard');
   });
 
   it.each([
@@ -34,6 +34,12 @@ describe('Register', () => {
 
     expect(page.http.match(`${environment.apiUrl}/auth/register`)).toHaveLength(accepted ? 1 : 0);
     expect(page.text.includes('Enter a Kenyan mobile number')).toBe(!accepted);
+  });
+
+  it('leads existing users to sign in', async () => {
+    const page = await AuthPage.open('/register');
+    await page.click('Sign in');
+    expect(page.router.url).toBe('/login');
   });
 
   it('rejects a short password', async () => {

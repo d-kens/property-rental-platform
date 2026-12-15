@@ -9,10 +9,11 @@ import { focusFirstInvalid } from '../../../shared/forms/focus-first-invalid';
 import { FormAlert } from '../../../shared/forms/form-alert';
 import { TextField } from '../../../shared/forms/text-field';
 import { newPasswordValidators } from '../../../shared/forms/validators';
+import { StatusIcon } from '../../../shared/status-icon/status-icon';
 
 @Component({
   selector: 'app-reset-password',
-  imports: [ReactiveFormsModule, RouterLink, TextField, FormAlert],
+  imports: [ReactiveFormsModule, RouterLink, TextField, FormAlert, StatusIcon],
   templateUrl: './reset-password.html',
 })
 export class ResetPassword {
