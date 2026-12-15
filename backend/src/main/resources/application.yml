@@ -22,3 +22,11 @@ app:
     private-key: ${JWT_PRIVATE_KEY_LOCATION:classpath:keys/private.pem}
   cookie:
     secure: true
+  password-reset:
+    token-ttl: 30m
+    url: ${PASSWORD_RESET_URL}
+
+novu:
+  api:
+    url: https://api.novu.co
+    key: ${NOVU_SECRET}

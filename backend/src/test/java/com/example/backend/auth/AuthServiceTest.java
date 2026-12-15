@@ -184,7 +184,7 @@ class AuthServiceTest {
     void refreshRotatesTokenAndIssuesNewTokens() {
         User user = activeUser();
         RefreshToken stored = storedToken(user, LocalDateTime.now().plusDays(1), null);
-        when(tokenService.hashRefreshToken("old")).thenReturn("old-hash");
+        when(tokenService.hashToken("old")).thenReturn("old-hash");
         when(refreshTokenRepository.findByTokenHash("old-hash")).thenReturn(Optional.of(stored));
         when(refreshTokenRepository.revokeIfActive(eq(10L), any())).thenReturn(1);
         when(tokenService.generateAccessToken(user)).thenReturn("token");
@@ -206,7 +206,7 @@ class AuthServiceTest {
 
     @Test
     void refreshRejectsUnknownToken() {
-        when(tokenService.hashRefreshToken("unknown")).thenReturn("unknown-hash");
+        when(tokenService.hashToken("unknown")).thenReturn("unknown-hash");
         when(refreshTokenRepository.findByTokenHash("unknown-hash")).thenReturn(Optional.empty());
 
         assertRefreshRejected("unknown");
@@ -215,7 +215,7 @@ class AuthServiceTest {
     @Test
     void refreshRejectsExpiredToken() {
         RefreshToken stored = storedToken(activeUser(), LocalDateTime.now().minusMinutes(1), null);
-        when(tokenService.hashRefreshToken("old")).thenReturn("old-hash");
+        when(tokenService.hashToken("old")).thenReturn("old-hash");
         when(refreshTokenRepository.findByTokenHash("old-hash")).thenReturn(Optional.of(stored));
 
         assertRefreshRejected("old");
@@ -225,7 +225,7 @@ class AuthServiceTest {
     @Test
     void refreshWithRevokedTokenRevokesAllUserTokens() {
         RefreshToken stored = storedToken(activeUser(), LocalDateTime.now().plusDays(1), LocalDateTime.now().minusHours(1));
-        when(tokenService.hashRefreshToken("old")).thenReturn("old-hash");
+        when(tokenService.hashToken("old")).thenReturn("old-hash");
         when(refreshTokenRepository.findByTokenHash("old-hash")).thenReturn(Optional.of(stored));
 
         assertRefreshRejected("old");
@@ -235,7 +235,7 @@ class AuthServiceTest {
     @Test
     void refreshRevokesAllUserTokensWhenTokenWasRotatedConcurrently() {
         RefreshToken stored = storedToken(activeUser(), LocalDateTime.now().plusDays(1), null);
-        when(tokenService.hashRefreshToken("old")).thenReturn("old-hash");
+        when(tokenService.hashToken("old")).thenReturn("old-hash");
         when(refreshTokenRepository.findByTokenHash("old-hash")).thenReturn(Optional.of(stored));
         when(refreshTokenRepository.revokeIfActive(eq(10L), any())).thenReturn(0);
 
@@ -248,7 +248,7 @@ class AuthServiceTest {
         User user = activeUser();
         user.setStatus(UserStatus.SUSPENDED);
         RefreshToken stored = storedToken(user, LocalDateTime.now().plusDays(1), null);
-        when(tokenService.hashRefreshToken("old")).thenReturn("old-hash");
+        when(tokenService.hashToken("old")).thenReturn("old-hash");
         when(refreshTokenRepository.findByTokenHash("old-hash")).thenReturn(Optional.of(stored));
 
         assertThatThrownBy(() -> authService.refresh("old")).isInstanceOf(AccountSuspendedException.class);
@@ -258,7 +258,7 @@ class AuthServiceTest {
     @Test
     void logoutRevokesToken() {
         RefreshToken stored = storedToken(activeUser(), LocalDateTime.now().plusDays(1), null);
-        when(tokenService.hashRefreshToken("old")).thenReturn("old-hash");
+        when(tokenService.hashToken("old")).thenReturn("old-hash");
         when(refreshTokenRepository.findByTokenHash("old-hash")).thenReturn(Optional.of(stored));
 
         authService.logout("old");
@@ -268,7 +268,7 @@ class AuthServiceTest {
 
     @Test
     void logoutIgnoresMissingOrUnknownToken() {
-        when(tokenService.hashRefreshToken("unknown")).thenReturn("unknown-hash");
+        when(tokenService.hashToken("unknown")).thenReturn("unknown-hash");
         when(refreshTokenRepository.findByTokenHash("unknown-hash")).thenReturn(Optional.empty());
 
         authService.logout(null);

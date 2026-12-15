@@ -24,7 +24,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class TokenService {
 
-    private static final int REFRESH_TOKEN_BYTES = 32;
+    private static final int OPAQUE_TOKEN_BYTES = 32;
 
     private final JwtEncoder jwtEncoder;
     private final JwtProperties jwtProperties;
@@ -53,20 +53,24 @@ public class TokenService {
     }
 
     public String createRefreshToken(User user) {
-        byte[] bytes = new byte[REFRESH_TOKEN_BYTES];
-        secureRandom.nextBytes(bytes);
-        String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String rawToken = generateOpaqueToken();
 
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setUser(user);
-        refreshToken.setTokenHash(hashRefreshToken(rawToken));
+        refreshToken.setTokenHash(hashToken(rawToken));
         refreshToken.setExpiresAt(LocalDateTime.now().plus(jwtProperties.refreshTokenTtl()));
         refreshTokenRepository.save(refreshToken);
 
         return rawToken;
     }
 
-    public String hashRefreshToken(String rawToken) {
+    public String generateOpaqueToken() {
+        byte[] bytes = new byte[OPAQUE_TOKEN_BYTES];
+        secureRandom.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    public String hashToken(String rawToken) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] hash = digest.digest(rawToken.getBytes(StandardCharsets.UTF_8));
