@@ -1,12 +1,16 @@
 import { AuthPage } from '../../../testing/auth-page';
 
+const SENT = { retryAfterSeconds: 60 };
+
 describe('ForgotPassword', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('confirms without saying whether the account exists, and allows another try', async () => {
     const page = await AuthPage.open('/forgot-password');
     await page.fill({ email: 'jane@example.com' });
     await page.submit();
 
-    const body = await page.respond('/auth/forgot-password', null, 202);
+    const body = await page.respond('/auth/forgot-password', SENT, 202);
 
     expect(body).toEqual({ email: 'jane@example.com' });
     expect(page.text).toContain('Check your email');
@@ -21,21 +25,26 @@ describe('ForgotPassword', () => {
     const page = await AuthPage.open('/forgot-password');
     await page.fill({ email: 'jane@example.com' });
     await page.submit();
-    await page.respond('/auth/forgot-password', null, 202);
+    await page.respond('/auth/forgot-password', SENT, 202);
 
+    expect(page.text).toContain('Send another link in 60s');
+    await page.letTimePass(60);
     await page.click('Send another link');
-    const body = await page.respond('/auth/forgot-password', null, 202);
+    const body = await page.respond('/auth/forgot-password', SENT, 202);
 
     expect(body).toEqual({ email: 'jane@example.com' });
-    expect(page.text).toContain('Link sent again');
+    expect(page.text).toContain('another link to choose a new password is on its way');
+    expect(page.text).toContain('Send another link in 60s');
   });
 
   it('explains when another link could not be sent', async () => {
     const page = await AuthPage.open('/forgot-password');
     await page.fill({ email: 'jane@example.com' });
     await page.submit();
-    await page.respond('/auth/forgot-password', null, 202);
+    await page.respond('/auth/forgot-password', SENT, 202);
 
+    expect(page.text).toContain('Send another link in 60s');
+    await page.letTimePass(60);
     await page.click('Send another link');
     await page.respond('/auth/forgot-password', {}, 500);
 

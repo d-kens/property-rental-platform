@@ -62,6 +62,13 @@ export class AuthPage {
     await this.settle();
   }
 
+  async letTimePass(seconds: number): Promise<void> {
+    const later = Date.now() + seconds * 1000;
+    vi.spyOn(Date, 'now').mockImplementation(() => later);
+    await new Promise((resolve) => setTimeout(resolve, 1050));
+    await this.settle();
+  }
+
   async respond(path: string, body: object | null, status = 200): Promise<unknown> {
     const request = this.http.expectOne(`${environment.apiUrl}${path}`);
     expect(request.request.withCredentials).toBe(true);

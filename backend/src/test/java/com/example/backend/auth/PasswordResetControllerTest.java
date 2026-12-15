@@ -13,10 +13,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.time.Duration;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -37,13 +40,13 @@ class PasswordResetControllerTest {
 
     @Test
     void forgotPasswordIsAcceptedWithoutSignIn() throws Exception {
+        when(passwordResetService.requestReset("jane@example.com")).thenReturn(Duration.ofMinutes(1));
+
         postJson("/api/auth/forgot-password", """
                 {"email": "jane@example.com"}
                 """)
                 .andExpect(status().isAccepted())
-                .andExpect(content().string(""));
-
-        verify(passwordResetService).requestReset("jane@example.com");
+                .andExpect(jsonPath("$.retryAfterSeconds").value(60));
     }
 
     @Test

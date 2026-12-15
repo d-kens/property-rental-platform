@@ -16,16 +16,23 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -62,6 +69,9 @@ class PasswordResetIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @MockitoBean
     private NovuClient novuClient;
 
@@ -83,7 +93,7 @@ class PasswordResetIntegrationTest {
     void forgotPasswordEmailsLinkAndStoresOnlyTokenHash() throws Exception {
         forgotPassword("jane@example.com")
                 .andExpect(status().isAccepted())
-                .andExpect(content().string(""));
+                .andExpect(content().json("{\"retryAfterSeconds\": 60}", JsonCompareMode.STRICT));
 
         ArgumentCaptor<Map<String, String>> payload = ArgumentCaptor.captor();
         verify(novuClient, timeout(5000)).trigger(eq("PASSWORD_RESET"),
@@ -102,7 +112,7 @@ class PasswordResetIntegrationTest {
     void forgotPasswordGivesSameResponseForUnknownEmail() throws Exception {
         forgotPassword("nobody@example.com")
                 .andExpect(status().isAccepted())
-                .andExpect(content().string(""));
+                .andExpect(content().json("{\"retryAfterSeconds\": 60}", JsonCompareMode.STRICT));
 
         assertThat(passwordResetTokenRepository.count()).isZero();
         verify(novuClient, after(300).never()).trigger(any(), any(), any());
@@ -176,10 +186,50 @@ class PasswordResetIntegrationTest {
     @Test
     void newRequestInvalidatesEarlierLink() throws Exception {
         String first = requestToken(1);
+        letMinutesPass(2);
         String second = requestToken(2);
 
         assertInvalidLink(resetPassword(first, "new-secret123"));
         resetPassword(second, "new-secret123").andExpect(status().isNoContent());
+    }
+
+    @Test
+    void askingAgainTooSoonSendsNothingAndKeepsEarlierLink() throws Exception {
+        String first = requestToken(1);
+
+        forgotPassword("jane@example.com")
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.retryAfterSeconds").value(60));
+
+        verify(novuClient, after(300).times(1)).trigger(any(), any(), any());
+        resetPassword(first, "new-secret123").andExpect(status().isNoContent());
+    }
+
+    @Test
+    void sendsAtMostFiveAnHour() throws Exception {
+        for (int i = 1; i <= 5; i++) {
+            requestToken(i);
+            letMinutesPass(2);
+        }
+
+        forgotPassword("jane@example.com").andExpect(status().isAccepted());
+        verify(novuClient, after(300).times(5)).trigger(any(), any(), any());
+
+        letMinutesPass(60);
+        requestToken(6);
+    }
+
+    @Test
+    void requestsAtTheSameMomentSendOneEmail() throws Exception {
+        try (ExecutorService executor = Executors.newFixedThreadPool(8)) {
+            List<Callable<ResultActions>> requests = Collections.nCopies(8, () -> forgotPassword("jane@example.com"));
+            for (Future<ResultActions> request : executor.invokeAll(requests)) {
+                request.get().andExpect(status().isAccepted());
+            }
+        }
+
+        verify(novuClient, after(500).times(1)).trigger(any(), any(), any());
+        assertThat(passwordResetTokenRepository.count()).isEqualTo(1);
     }
 
     @Test
@@ -246,5 +296,9 @@ class PasswordResetIntegrationTest {
 
     private ResultActions postJson(String path, String body) throws Exception {
         return mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private void letMinutesPass(int minutes) {
+        jdbcTemplate.update("update password_reset_tokens set created_at = created_at - interval ? minute", minutes);
     }
 }

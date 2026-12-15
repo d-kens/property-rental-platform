@@ -18,9 +18,20 @@ describe('AppLayout', () => {
     expect(page.text).toContain('Open the link we sent to jane@example.com.');
 
     await page.click('Send again');
-    await page.respond('/auth/resend-verification', null, 202);
+    await page.respond('/auth/resend-verification', { retryAfterSeconds: 60 }, 202);
 
     expect(page.text).toContain("We've sent another link to jane@example.com.");
+    expect(page.text).toContain('Send again in 60s');
+  });
+
+  it('says how long to wait when a link was sent recently', async () => {
+    const page = await signIn();
+    await page.respond('/auth/me', JANE);
+    await page.click('Send again');
+    await page.respond('/auth/resend-verification', { retryAfterSeconds: 40 }, 429);
+
+    expect(page.text).toContain('We sent a link to jane@example.com recently.');
+    expect(page.text).toContain('Send again in 40s');
   });
 
   it('keeps the button when sending fails', async () => {

@@ -2,7 +2,13 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, firstValueFrom, map, switchMap, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { LoginRequest, LoginResponse, RegisterRequest, User } from './auth.models';
+import {
+  EmailSentResponse,
+  LoginRequest,
+  LoginResponse,
+  RegisterRequest,
+  User,
+} from './auth.models';
 
 const AUTH_URL = `${environment.apiUrl}/auth`;
 const REFRESH_LOCK = 'movanta-refresh';
@@ -31,8 +37,8 @@ export class AuthService {
       .pipe(switchMap(() => this.login({ email, password })));
   }
 
-  forgotPassword(email: string): Observable<void> {
-    return this.http.post<void>(`${AUTH_URL}/forgot-password`, { email });
+  forgotPassword(email: string): Observable<EmailSentResponse> {
+    return this.http.post<EmailSentResponse>(`${AUTH_URL}/forgot-password`, { email });
   }
 
   resetPassword(token: string, newPassword: string): Observable<void> {
@@ -45,8 +51,8 @@ export class AuthService {
     return this.http.post<void>(`${AUTH_URL}/verify-email`, { token });
   }
 
-  resendVerification(): Observable<void> {
-    return this.http.post<void>(`${AUTH_URL}/resend-verification`, null);
+  resendVerification(): Observable<EmailSentResponse> {
+    return this.http.post<EmailSentResponse>(`${AUTH_URL}/resend-verification`, null);
   }
 
   loadUser(): Observable<User> {

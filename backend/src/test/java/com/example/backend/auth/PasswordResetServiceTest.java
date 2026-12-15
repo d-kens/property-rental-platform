@@ -1,6 +1,7 @@
 package com.example.backend.auth;
 
 import com.example.backend.auth.exception.InvalidPasswordResetTokenException;
+import com.example.backend.config.EmailLimitProperties;
 import com.example.backend.config.PasswordResetProperties;
 import com.example.backend.user.User;
 import com.example.backend.user.UserRepository;
@@ -16,6 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,18 +60,20 @@ class PasswordResetServiceTest {
         PasswordResetProperties properties = new PasswordResetProperties(
                 Duration.ofMinutes(30), "http://localhost:4200/reset-password");
         passwordResetService = new PasswordResetService(userRepository, passwordResetTokenRepository,
-                refreshTokenRepository, tokenService, passwordEncoder, properties, eventPublisher);
+                refreshTokenRepository, tokenService, passwordEncoder, properties, eventPublisher,
+                new EmailLimiter(new EmailLimitProperties(Duration.ofMinutes(1), 5)));
     }
 
     @Test
     void requestResetCancelsEarlierLinksThenStoresHashAndPublishesRawToken() {
         User user = jane();
-        when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailForUpdate("jane@example.com")).thenReturn(Optional.of(user));
         when(tokenService.generateOpaqueToken()).thenReturn("raw");
         when(tokenService.hashToken("raw")).thenReturn("hash");
 
-        passwordResetService.requestReset("jane@example.com");
+        Duration wait = passwordResetService.requestReset("jane@example.com");
 
+        assertThat(wait).isEqualTo(Duration.ofMinutes(1));
         ArgumentCaptor<PasswordResetToken> captor = ArgumentCaptor.forClass(PasswordResetToken.class);
         InOrder inOrder = inOrder(passwordResetTokenRepository);
         inOrder.verify(passwordResetTokenRepository).markAllUsedByUserId(eq(1L), any());
@@ -86,11 +90,27 @@ class PasswordResetServiceTest {
 
     @Test
     void requestResetIgnoresUnknownEmail() {
-        when(userRepository.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailForUpdate("nobody@example.com")).thenReturn(Optional.empty());
 
-        passwordResetService.requestReset("nobody@example.com");
+        Duration wait = passwordResetService.requestReset("nobody@example.com");
+
+        assertThat(wait).isEqualTo(Duration.ofMinutes(1));
 
         verifyNoInteractions(passwordResetTokenRepository, tokenService, eventPublisher);
+    }
+
+    @Test
+    void requestResetTooSoonKeepsEarlierLinkAndGivesSameAnswer() {
+        when(userRepository.findByEmailForUpdate("jane@example.com")).thenReturn(Optional.of(jane()));
+        when(passwordResetTokenRepository.findSentTimes(eq(1L), any()))
+                .thenReturn(List.of(LocalDateTime.now().minusSeconds(20)));
+
+        Duration wait = passwordResetService.requestReset("jane@example.com");
+
+        assertThat(wait).isEqualTo(Duration.ofMinutes(1));
+        verify(passwordResetTokenRepository, never()).markAllUsedByUserId(any(), any());
+        verify(passwordResetTokenRepository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test

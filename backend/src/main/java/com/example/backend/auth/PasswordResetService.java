@@ -10,7 +10,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -24,27 +26,15 @@ public class PasswordResetService {
     private final PasswordEncoder passwordEncoder;
     private final PasswordResetProperties properties;
     private final ApplicationEventPublisher eventPublisher;
+    private final EmailLimiter emailLimiter;
 
     @Transactional
-    public void requestReset(String email) {
-        Optional<User> found = userRepository.findByEmail(email);
-        if (found.isEmpty()) {
-            return;
+    public Duration requestReset(String email) {
+        Optional<User> found = userRepository.findByEmailForUpdate(email);
+        if (found.isPresent()) {
+            sendLinkIfAllowed(found.get());
         }
-
-        User user = found.get();
-        LocalDateTime now = LocalDateTime.now();
-        passwordResetTokenRepository.markAllUsedByUserId(user.getId(), now);
-
-        String rawToken = tokenService.generateOpaqueToken();
-        PasswordResetToken resetToken = new PasswordResetToken();
-        resetToken.setUser(user);
-        resetToken.setTokenHash(tokenService.hashToken(rawToken));
-        resetToken.setExpiresAt(now.plus(properties.tokenTtl()));
-        passwordResetTokenRepository.save(resetToken);
-
-        eventPublisher.publishEvent(new PasswordResetRequested(
-                user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(), rawToken));
+        return emailLimiter.waitAfterSending();
     }
 
     @Transactional
@@ -68,5 +58,26 @@ public class PasswordResetService {
 
         eventPublisher.publishEvent(new PasswordUpdated(
                 user.getId(), user.getEmail(), user.getFirstName(), user.getLastName()));
+    }
+
+    private void sendLinkIfAllowed(User user) {
+        LocalDateTime now = LocalDateTime.now();
+        List<LocalDateTime> sent = passwordResetTokenRepository.findSentTimes(
+                user.getId(), emailLimiter.countedSince(now));
+        if (emailLimiter.timeUntilAllowed(sent, now).isPositive()) {
+            return;
+        }
+
+        passwordResetTokenRepository.markAllUsedByUserId(user.getId(), now);
+
+        String rawToken = tokenService.generateOpaqueToken();
+        PasswordResetToken resetToken = new PasswordResetToken();
+        resetToken.setUser(user);
+        resetToken.setTokenHash(tokenService.hashToken(rawToken));
+        resetToken.setExpiresAt(now.plus(properties.tokenTtl()));
+        passwordResetTokenRepository.save(resetToken);
+
+        eventPublisher.publishEvent(new PasswordResetRequested(
+                user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(), rawToken));
     }
 }

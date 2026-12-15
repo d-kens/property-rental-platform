@@ -3,6 +3,7 @@ package com.example.backend.common;
 import com.example.backend.auth.exception.AccountNotFoundException;
 import com.example.backend.auth.exception.AccountSuspendedException;
 import com.example.backend.auth.exception.EmailAlreadyRegisteredException;
+import com.example.backend.auth.exception.EmailLimitReachedException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
 import com.example.backend.auth.exception.InvalidEmailVerificationTokenException;
 import com.example.backend.auth.exception.InvalidPasswordResetTokenException;
@@ -46,6 +47,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler({InvalidPasswordResetTokenException.class, InvalidEmailVerificationTokenException.class})
     public ProblemDetail handleInvalidEmailedToken(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(EmailLimitReachedException.class)
+    public ProblemDetail handleEmailLimitReached(EmailLimitReachedException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
+        problem.setProperty("retryAfterSeconds", ex.getRetryAfterSeconds());
+        return problem;
     }
 
     @ExceptionHandler(AccountNotFoundException.class)

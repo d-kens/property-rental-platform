@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 export interface ProblemDetail {
   detail?: string;
   errors?: Record<string, string>;
+  retryAfterSeconds?: number;
 }
 
 export function problemOf(error: unknown): ProblemDetail {

@@ -4,11 +4,16 @@
   } @else if (state() === 'sent') {
     We've sent another link to <strong>{{ email() }}</strong>. Check your spam folder if you can't
     see it.
+  } @else if (state() === 'too-soon') {
+    We sent a link to <strong>{{ email() }}</strong> recently. Check your spam folder if you can't
+    see it.
   } @else {
     <strong>Verify your email.</strong> Open the link we sent to {{ email() }}.
   }
 </p>
-@if (state() !== 'sent') {
+@if (wait.running()) {
+  <span class="wait">Send again in {{ wait.label() }}</span>
+} @else {
   <button type="button" class="text-button" [disabled]="state() === 'sending'" (click)="resend()">
     {{ state() === 'sending' ? 'Sending…' : 'Send again' }}
   </button>

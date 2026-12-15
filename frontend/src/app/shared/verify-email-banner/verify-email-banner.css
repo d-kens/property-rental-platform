@@ -15,3 +15,8 @@ p {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.wait {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
