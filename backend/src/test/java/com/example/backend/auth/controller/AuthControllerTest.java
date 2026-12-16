@@ -4,15 +4,17 @@ import com.example.backend.auth.dto.AuthTokens;
 import com.example.backend.auth.dto.LoginRequest;
 import com.example.backend.auth.dto.LoginResponse;
 import com.example.backend.auth.dto.RegisterRequest;
-import com.example.backend.auth.dto.UserResponse;
+import com.example.backend.auth.dto.UpdateProfileRequest;
 import com.example.backend.auth.exception.AccountSuspendedException;
 import com.example.backend.auth.exception.EmailAlreadyRegisteredException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
 import com.example.backend.auth.exception.InvalidRefreshTokenException;
 import com.example.backend.auth.exception.PhoneNumberAlreadyRegisteredException;
 import com.example.backend.auth.service.AuthService;
+import com.example.backend.config.ActiveAdminAuthorizationManager;
 import com.example.backend.config.SecurityConfig;
 import com.example.backend.config.SecurityErrorHandler;
+import com.example.backend.user.dto.UserResponse;
 import com.example.backend.user.entity.Role;
 import com.example.backend.user.entity.UserStatus;
 import jakarta.servlet.http.Cookie;
@@ -45,6 +47,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -71,6 +74,9 @@ class AuthControllerTest {
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
+
+    @MockitoBean
+    private ActiveAdminAuthorizationManager activeAdmin;
 
     @Test
     void registerReturnsCreatedUser() throws Exception {
@@ -348,5 +354,65 @@ class AuthControllerTest {
 
         mockMvc.perform(get("/api/anything").header("Authorization", "Bearer good-token"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void updateProfileUsesSignedInUser() throws Exception {
+        when(authService.updateProfile(42L, new UpdateProfileRequest("Janet", "Doe", "0712345678")))
+                .thenReturn(new UserResponse(42L, "jane@example.com", "Janet", "Doe", "+254712345678",
+                        Set.of(Role.TENANT), UserStatus.ACTIVE, true, LocalDateTime.of(2026, 12, 16, 10, 0)));
+
+        mockMvc.perform(put("/api/auth/me").with(jwt().jwt(token -> token.subject("42")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"firstName": "Janet", "lastName": "Doe", "phoneNumber": "0712345678"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.firstName").value("Janet"));
+    }
+
+    @Test
+    void updateProfileReturnsFieldErrors() throws Exception {
+        mockMvc.perform(put("/api/auth/me").with(jwt().jwt(token -> token.subject("42")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"firstName": " ", "phoneNumber": "123"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.firstName").exists())
+                .andExpect(jsonPath("$.errors.lastName").exists())
+                .andExpect(jsonPath("$.errors.phoneNumber").exists());
+
+        verify(authService, never()).updateProfile(any(), any());
+    }
+
+    @Test
+    void deleteAccountUsesSignedInUserAndClearsCookie() throws Exception {
+        mockMvc.perform(post("/api/auth/delete-account").with(jwt().jwt(token -> token.subject("42")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\": \"secret123\"}"))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
+
+        verify(authService).deleteAccount(42L, "secret123");
+    }
+
+    @Test
+    void deleteAccountRejectsBlankPassword() throws Exception {
+        mockMvc.perform(post("/api/auth/delete-account").with(jwt().jwt(token -> token.subject("42")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\": \"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.password").exists());
+
+        verify(authService, never()).deleteAccount(any(), any());
+    }
+
+    @Test
+    void profileEndpointsRequireSignIn() throws Exception {
+        mockMvc.perform(put("/api/auth/me").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/auth/delete-account").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
     }
 }

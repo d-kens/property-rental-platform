@@ -4,19 +4,22 @@ import com.example.backend.auth.dto.AuthTokens;
 import com.example.backend.auth.dto.LoginRequest;
 import com.example.backend.auth.dto.LoginResponse;
 import com.example.backend.auth.dto.RegisterRequest;
-import com.example.backend.auth.dto.UserResponse;
+import com.example.backend.auth.dto.UpdateProfileRequest;
 import com.example.backend.auth.entity.RefreshToken;
 import com.example.backend.auth.exception.AccountNotFoundException;
 import com.example.backend.auth.exception.AccountSuspendedException;
 import com.example.backend.auth.exception.EmailAlreadyRegisteredException;
+import com.example.backend.auth.exception.IncorrectPasswordException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
 import com.example.backend.auth.exception.InvalidRefreshTokenException;
 import com.example.backend.auth.exception.PhoneNumberAlreadyRegisteredException;
 import com.example.backend.auth.repository.RefreshTokenRepository;
 import com.example.backend.common.PhoneNumbers;
+import com.example.backend.user.dto.UserResponse;
 import com.example.backend.user.entity.Role;
 import com.example.backend.user.entity.User;
 import com.example.backend.user.entity.UserStatus;
+import com.example.backend.user.exception.OwnAdminAccountException;
 import com.example.backend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -66,6 +69,40 @@ public class AuthService {
         return userRepository.findById(userId)
                 .map(UserResponse::from)
                 .orElseThrow(AccountNotFoundException::new);
+    }
+
+    @Transactional
+    public UserResponse updateProfile(Long userId, UpdateProfileRequest request) {
+        User user = userRepository.findById(userId).orElseThrow(AccountNotFoundException::new);
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new AccountSuspendedException();
+        }
+
+        String phoneNumber = PhoneNumbers.normalize(request.phoneNumber()).orElse(null);
+        if (phoneNumber != null && !phoneNumber.equals(user.getPhoneNumber())
+                && userRepository.existsByPhoneNumber(phoneNumber)) {
+            throw new PhoneNumberAlreadyRegisteredException();
+        }
+
+        user.setFirstName(request.firstName().trim());
+        user.setLastName(request.lastName().trim());
+        user.setPhoneNumber(phoneNumber);
+        return UserResponse.from(user);
+    }
+
+    @Transactional
+    public void deleteAccount(Long userId, String password) {
+        User user = userRepository.findById(userId).orElseThrow(AccountNotFoundException::new);
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new AccountSuspendedException();
+        }
+        if (user.getRoles().contains(Role.ADMIN)) {
+            throw new OwnAdminAccountException();
+        }
+        if (user.getPasswordHash() == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
+            throw new IncorrectPasswordException();
+        }
+        userRepository.delete(user);
     }
 
     @Transactional

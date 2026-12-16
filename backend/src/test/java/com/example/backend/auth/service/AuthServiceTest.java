@@ -4,18 +4,21 @@ import com.example.backend.auth.dto.AuthTokens;
 import com.example.backend.auth.dto.LoginRequest;
 import com.example.backend.auth.dto.LoginResponse;
 import com.example.backend.auth.dto.RegisterRequest;
-import com.example.backend.auth.dto.UserResponse;
+import com.example.backend.auth.dto.UpdateProfileRequest;
 import com.example.backend.auth.entity.RefreshToken;
 import com.example.backend.auth.exception.AccountNotFoundException;
 import com.example.backend.auth.exception.AccountSuspendedException;
 import com.example.backend.auth.exception.EmailAlreadyRegisteredException;
+import com.example.backend.auth.exception.IncorrectPasswordException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
 import com.example.backend.auth.exception.InvalidRefreshTokenException;
 import com.example.backend.auth.exception.PhoneNumberAlreadyRegisteredException;
 import com.example.backend.auth.repository.RefreshTokenRepository;
+import com.example.backend.user.dto.UserResponse;
 import com.example.backend.user.entity.Role;
 import com.example.backend.user.entity.User;
 import com.example.backend.user.entity.UserStatus;
+import com.example.backend.user.exception.OwnAdminAccountException;
 import com.example.backend.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -308,6 +311,100 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.refresh(rawToken)).isInstanceOf(InvalidRefreshTokenException.class);
         verify(tokenService, never()).generateAccessToken(any());
         verify(tokenService, never()).createRefreshToken(any());
+    }
+
+    @Test
+    void updateProfileChangesNameAndPhoneNumber() {
+        User user = activeUser();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        UserResponse response = authService.updateProfile(
+                1L, new UpdateProfileRequest(" Janet ", " Smith ", "0712345678"));
+
+        assertThat(response.firstName()).isEqualTo("Janet");
+        assertThat(response.lastName()).isEqualTo("Smith");
+        assertThat(response.phoneNumber()).isEqualTo("+254712345678");
+        assertThat(response.email()).isEqualTo("jane@example.com");
+        assertThat(response.roles()).containsExactly(Role.TENANT);
+    }
+
+    @Test
+    void updateProfileAllowsKeepingOwnPhoneNumber() {
+        User user = activeUser();
+        user.setPhoneNumber("+254712345678");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        authService.updateProfile(1L, new UpdateProfileRequest("Jane", "Doe", "0712345678"));
+
+        assertThat(user.getPhoneNumber()).isEqualTo("+254712345678");
+        verify(userRepository, never()).existsByPhoneNumber(any());
+    }
+
+    @Test
+    void updateProfileRejectsTakenPhoneNumber() {
+        User user = activeUser();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.existsByPhoneNumber("+254712345678")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.updateProfile(
+                1L, new UpdateProfileRequest("Janet", "Doe", "0712345678")))
+                .isInstanceOf(PhoneNumberAlreadyRegisteredException.class);
+        assertThat(user.getFirstName()).isEqualTo("Jane");
+    }
+
+    @Test
+    void updateProfileRejectsSuspendedUser() {
+        User user = activeUser();
+        user.setStatus(UserStatus.SUSPENDED);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> authService.updateProfile(
+                1L, new UpdateProfileRequest("Janet", "Doe", null)))
+                .isInstanceOf(AccountSuspendedException.class);
+        assertThat(user.getFirstName()).isEqualTo("Jane");
+    }
+
+    @Test
+    void deleteAccountDeletesUserWithCorrectPassword() {
+        User user = activeUser();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("secret123", "hashed")).thenReturn(true);
+
+        authService.deleteAccount(1L, "secret123");
+
+        verify(userRepository).delete(user);
+    }
+
+    @Test
+    void deleteAccountRejectsWrongPassword() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(activeUser()));
+        when(passwordEncoder.matches("wrong", "hashed")).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.deleteAccount(1L, "wrong"))
+                .isInstanceOf(IncorrectPasswordException.class);
+        verify(userRepository, never()).delete(any(User.class));
+    }
+
+    @Test
+    void deleteAccountRejectsSuspendedUser() {
+        User user = activeUser();
+        user.setStatus(UserStatus.SUSPENDED);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> authService.deleteAccount(1L, "secret123"))
+                .isInstanceOf(AccountSuspendedException.class);
+        verify(userRepository, never()).delete(any(User.class));
+    }
+
+    @Test
+    void deleteAccountRejectsAdmin() {
+        User user = activeUser();
+        user.setRoles(Set.of(Role.ADMIN));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> authService.deleteAccount(1L, "secret123"))
+                .isInstanceOf(OwnAdminAccountException.class);
+        verify(userRepository, never()).delete(any(User.class));
     }
 
     private RefreshToken storedToken(User user, LocalDateTime expiresAt, LocalDateTime revokedAt) {

@@ -1,4 +1,4 @@
-package com.example.backend.auth.dto;
+package com.example.backend.user.dto;
 
 import com.example.backend.user.entity.Role;
 import com.example.backend.user.entity.User;
