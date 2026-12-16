@@ -22,7 +22,10 @@ import java.util.List;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityErrorHandler securityErrorHandler) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            SecurityErrorHandler securityErrorHandler,
+            ActiveAdminAuthorizationManager activeAdmin) throws Exception {
         return http
                 .cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
@@ -34,6 +37,7 @@ public class SecurityConfig {
                                 "/api/auth/verify-email")
                         .permitAll()
                         .requestMatchers("/error").permitAll()
+                        .requestMatchers("/api/users/**").access(activeAdmin)
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(Customizer.withDefaults())

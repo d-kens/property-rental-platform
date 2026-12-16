@@ -2,6 +2,7 @@ package com.example.backend.auth.controller;
 
 import com.example.backend.auth.exception.InvalidPasswordResetTokenException;
 import com.example.backend.auth.service.PasswordResetService;
+import com.example.backend.config.ActiveAdminAuthorizationManager;
 import com.example.backend.config.SecurityConfig;
 import com.example.backend.config.SecurityErrorHandler;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,9 @@ class PasswordResetControllerTest {
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
+
+    @MockitoBean
+    private ActiveAdminAuthorizationManager activeAdmin;
 
     @Test
     void forgotPasswordIsAcceptedWithoutSignIn() throws Exception {

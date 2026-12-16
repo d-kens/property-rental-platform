@@ -4,11 +4,14 @@ import com.example.backend.auth.exception.AccountNotFoundException;
 import com.example.backend.auth.exception.AccountSuspendedException;
 import com.example.backend.auth.exception.EmailAlreadyRegisteredException;
 import com.example.backend.auth.exception.EmailLimitReachedException;
+import com.example.backend.auth.exception.IncorrectPasswordException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
 import com.example.backend.auth.exception.InvalidEmailVerificationTokenException;
 import com.example.backend.auth.exception.InvalidPasswordResetTokenException;
 import com.example.backend.auth.exception.InvalidRefreshTokenException;
 import com.example.backend.auth.exception.PhoneNumberAlreadyRegisteredException;
+import com.example.backend.user.exception.OwnAdminAccountException;
+import com.example.backend.user.exception.UserNotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -49,6 +52,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
+    @ExceptionHandler(IncorrectPasswordException.class)
+    public ProblemDetail handleIncorrectPassword(IncorrectPasswordException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
     @ExceptionHandler(EmailLimitReachedException.class)
     public ProblemDetail handleEmailLimitReached(EmailLimitReachedException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
@@ -56,8 +64,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
-    @ExceptionHandler(AccountNotFoundException.class)
-    public ProblemDetail handleAccountNotFound(AccountNotFoundException ex) {
+    @ExceptionHandler({AccountNotFoundException.class, UserNotFoundException.class})
+    public ProblemDetail handleNotFound(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
@@ -68,6 +76,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler({EmailAlreadyRegisteredException.class, PhoneNumberAlreadyRegisteredException.class})
     public ProblemDetail handleAlreadyRegistered(RuntimeException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(OwnAdminAccountException.class)
+    public ProblemDetail handleOwnAdminAccount(OwnAdminAccountException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 

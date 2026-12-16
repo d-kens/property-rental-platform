@@ -4,6 +4,7 @@ import com.example.backend.auth.exception.AccountNotFoundException;
 import com.example.backend.auth.exception.EmailLimitReachedException;
 import com.example.backend.auth.exception.InvalidEmailVerificationTokenException;
 import com.example.backend.auth.service.EmailVerificationService;
+import com.example.backend.config.ActiveAdminAuthorizationManager;
 import com.example.backend.config.SecurityConfig;
 import com.example.backend.config.SecurityErrorHandler;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,9 @@ class EmailVerificationControllerTest {
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
+
+    @MockitoBean
+    private ActiveAdminAuthorizationManager activeAdmin;
 
     @Test
     void verifyEmailWorksWithoutSignIn() throws Exception {
