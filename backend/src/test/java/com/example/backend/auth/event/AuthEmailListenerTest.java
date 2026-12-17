@@ -1,5 +1,6 @@
 package com.example.backend.auth.event;
 
+import com.example.backend.config.EmailChangeProperties;
 import com.example.backend.config.EmailVerificationProperties;
 import com.example.backend.config.PasswordResetProperties;
 import com.example.backend.notification.client.NovuClient;
@@ -37,7 +38,9 @@ class AuthEmailListenerTest {
     void setUp() {
         authEmailListener = new AuthEmailListener(novuClient,
                 new PasswordResetProperties(Duration.ofMinutes(30), "https://example.com/reset-password"),
-                new EmailVerificationProperties(Duration.ofHours(24), "https://example.com/verify-email"));
+                new EmailVerificationProperties(Duration.ofHours(24), "https://example.com/verify-email"),
+                new EmailChangeProperties(Duration.ofHours(1), "https://example.com/confirm-email",
+                        Duration.ofDays(7), "https://example.com/undo-email-change"));
     }
 
     @Test
@@ -67,6 +70,29 @@ class AuthEmailListenerTest {
                 "firstName", "Jane",
                 "verifyUrl", "https://example.com/verify-email?token=raw",
                 "expiresInHours", "24"));
+    }
+
+    @Test
+    void sendsEmailChangeConfirmationToNewAddress() {
+        authEmailListener.sendEmailChangeConfirmation(
+                new EmailChangeRequested(1L, "jane@example.com", "new@example.com", "Jane", "Doe", "raw", "undo"));
+
+        verify(novuClient).trigger("EMAIL_CHANGE_CONFIRMATION",
+                new NovuSubscriber("1-new-email", "new@example.com", "Jane", "Doe"), Map.of(
+                        "firstName", "Jane",
+                        "confirmUrl", "https://example.com/confirm-email?token=raw",
+                        "expiresInMinutes", "60"));
+    }
+
+    @Test
+    void sendsEmailChangeWarningToCurrentAddress() {
+        authEmailListener.sendEmailChangeWarning(
+                new EmailChangeRequested(1L, "jane@example.com", "new@example.com", "Jane", "Doe", "raw", "undo"));
+
+        verify(novuClient).trigger("EMAIL_CHANGE_REQUESTED", JANE, Map.of(
+                "firstName", "Jane",
+                "undoUrl", "https://example.com/undo-email-change?token=undo",
+                "expiresInDays", "7"));
     }
 
     @ParameterizedTest

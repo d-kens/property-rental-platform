@@ -4,6 +4,7 @@ import com.example.backend.auth.entity.PasswordResetToken;
 import com.example.backend.auth.event.PasswordResetRequested;
 import com.example.backend.auth.event.PasswordUpdated;
 import com.example.backend.auth.exception.InvalidPasswordResetTokenException;
+import com.example.backend.auth.repository.EmailChangeTokenRepository;
 import com.example.backend.auth.repository.PasswordResetTokenRepository;
 import com.example.backend.auth.repository.RefreshTokenRepository;
 import com.example.backend.config.PasswordResetProperties;
@@ -27,6 +28,7 @@ public class PasswordResetService {
     private final UserRepository userRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final EmailChangeTokenRepository emailChangeTokenRepository;
     private final TokenService tokenService;
     private final PasswordEncoder passwordEncoder;
     private final PasswordResetProperties properties;
@@ -60,9 +62,24 @@ public class PasswordResetService {
         User user = resetToken.getUser();
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         refreshTokenRepository.revokeAllByUserId(user.getId(), now);
+        emailChangeTokenRepository.markAllUsedByUserId(user.getId(), now);
 
         eventPublisher.publishEvent(new PasswordUpdated(
                 user.getId(), user.getEmail(), user.getFirstName(), user.getLastName()));
+    }
+
+    @Transactional
+    public String createToken(User user) {
+        LocalDateTime now = LocalDateTime.now();
+        passwordResetTokenRepository.markAllUsedByUserId(user.getId(), now);
+
+        String rawToken = tokenService.generateOpaqueToken();
+        PasswordResetToken resetToken = new PasswordResetToken();
+        resetToken.setUser(user);
+        resetToken.setTokenHash(tokenService.hashToken(rawToken));
+        resetToken.setExpiresAt(now.plus(properties.tokenTtl()));
+        passwordResetTokenRepository.save(resetToken);
+        return rawToken;
     }
 
     private void sendLinkIfAllowed(User user) {
@@ -73,15 +90,7 @@ public class PasswordResetService {
             return;
         }
 
-        passwordResetTokenRepository.markAllUsedByUserId(user.getId(), now);
-
-        String rawToken = tokenService.generateOpaqueToken();
-        PasswordResetToken resetToken = new PasswordResetToken();
-        resetToken.setUser(user);
-        resetToken.setTokenHash(tokenService.hashToken(rawToken));
-        resetToken.setExpiresAt(now.plus(properties.tokenTtl()));
-        passwordResetTokenRepository.save(resetToken);
-
+        String rawToken = createToken(user);
         eventPublisher.publishEvent(new PasswordResetRequested(
                 user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(), rawToken));
     }

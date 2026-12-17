@@ -4,6 +4,7 @@ import com.example.backend.auth.entity.PasswordResetToken;
 import com.example.backend.auth.event.PasswordResetRequested;
 import com.example.backend.auth.event.PasswordUpdated;
 import com.example.backend.auth.exception.InvalidPasswordResetTokenException;
+import com.example.backend.auth.repository.EmailChangeTokenRepository;
 import com.example.backend.auth.repository.PasswordResetTokenRepository;
 import com.example.backend.auth.repository.RefreshTokenRepository;
 import com.example.backend.config.EmailLimitProperties;
@@ -50,6 +51,9 @@ class PasswordResetServiceTest {
     private RefreshTokenRepository refreshTokenRepository;
 
     @Mock
+    private EmailChangeTokenRepository emailChangeTokenRepository;
+
+    @Mock
     private TokenService tokenService;
 
     @Mock
@@ -65,7 +69,7 @@ class PasswordResetServiceTest {
         PasswordResetProperties properties = new PasswordResetProperties(
                 Duration.ofMinutes(30), "http://localhost:4200/reset-password");
         passwordResetService = new PasswordResetService(userRepository, passwordResetTokenRepository,
-                refreshTokenRepository, tokenService, passwordEncoder, properties, eventPublisher,
+                refreshTokenRepository, emailChangeTokenRepository, tokenService, passwordEncoder, properties, eventPublisher,
                 new EmailLimiter(new EmailLimitProperties(Duration.ofMinutes(1), 5)));
     }
 
@@ -131,6 +135,7 @@ class PasswordResetServiceTest {
 
         assertThat(user.getPasswordHash()).isEqualTo("new-hash");
         verify(refreshTokenRepository).revokeAllByUserId(eq(1L), any());
+        verify(emailChangeTokenRepository).markAllUsedByUserId(eq(1L), any());
         verify(eventPublisher).publishEvent(new PasswordUpdated(1L, "jane@example.com", "Jane", "Doe"));
     }
 

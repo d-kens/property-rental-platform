@@ -6,6 +6,7 @@ import com.example.backend.auth.exception.EmailAlreadyRegisteredException;
 import com.example.backend.auth.exception.EmailLimitReachedException;
 import com.example.backend.auth.exception.IncorrectPasswordException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
+import com.example.backend.auth.exception.InvalidEmailChangeTokenException;
 import com.example.backend.auth.exception.InvalidEmailVerificationTokenException;
 import com.example.backend.auth.exception.InvalidPasswordResetTokenException;
 import com.example.backend.auth.exception.InvalidRefreshTokenException;
@@ -47,7 +48,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
     }
 
-    @ExceptionHandler({InvalidPasswordResetTokenException.class, InvalidEmailVerificationTokenException.class})
+    @ExceptionHandler({
+            InvalidPasswordResetTokenException.class,
+            InvalidEmailVerificationTokenException.class,
+            InvalidEmailChangeTokenException.class})
     public ProblemDetail handleInvalidEmailedToken(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }

@@ -15,6 +15,7 @@ import com.example.backend.auth.exception.IncorrectPasswordException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
 import com.example.backend.auth.exception.InvalidRefreshTokenException;
 import com.example.backend.auth.exception.PhoneNumberAlreadyRegisteredException;
+import com.example.backend.auth.repository.EmailChangeTokenRepository;
 import com.example.backend.auth.repository.PasswordResetTokenRepository;
 import com.example.backend.auth.repository.RefreshTokenRepository;
 import com.example.backend.user.dto.UserResponse;
@@ -64,6 +65,9 @@ class AuthServiceTest {
 
     @Mock
     private PasswordResetTokenRepository passwordResetTokenRepository;
+
+    @Mock
+    private EmailChangeTokenRepository emailChangeTokenRepository;
 
     @Mock
     private EmailVerificationService emailVerificationService;
@@ -137,6 +141,15 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.register(request))
                 .isInstanceOf(EmailAlreadyRegisteredException.class);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void registerRejectsEmailReservedForUndoingAChange() {
+        RegisterRequest request = new RegisterRequest("old@example.com", "secret123", "John", "Doe", null);
+        when(emailChangeTokenRepository.isReserved(eq("old@example.com"), any())).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.register(request)).isInstanceOf(EmailAlreadyRegisteredException.class);
         verify(userRepository, never()).save(any());
     }
 
@@ -394,6 +407,7 @@ class AuthServiceTest {
         order.verify(refreshTokenRepository).revokeAllByUserId(eq(1L), any());
         order.verify(tokenService).createRefreshToken(user);
         verify(passwordResetTokenRepository).markAllUsedByUserId(eq(1L), any());
+        verify(emailChangeTokenRepository).markAllUsedByUserId(eq(1L), any());
         verify(eventPublisher).publishEvent(new PasswordUpdated(1L, "jane@example.com", "Jane", "Doe"));
     }
 
