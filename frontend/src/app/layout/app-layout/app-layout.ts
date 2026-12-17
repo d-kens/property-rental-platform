@@ -4,6 +4,7 @@ import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from 
 import { filter, finalize, map, startWith } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { genericErrorMessage } from '../../core/http/problem-detail';
+import { Snackbar } from '../../shared/snackbar/snackbar';
 import { VerifyEmailBanner } from '../../shared/verify-email-banner/verify-email-banner';
 import { NAV_ITEMS } from './nav-items';
 import { SideNav } from './side-nav';
@@ -22,6 +23,7 @@ const SIDEBAR_MIN_WIDTH = '(min-width: 64rem)';
 })
 export class AppLayout {
   private readonly auth = inject(AuthService);
+  private readonly snackbar = inject(Snackbar);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -42,7 +44,6 @@ export class AppLayout {
     ),
   );
   protected readonly signingOut = signal(false);
-  protected readonly signOutError = signal<string | null>(null);
 
   constructor() {
     this.loadUser();
@@ -74,14 +75,14 @@ export class AppLayout {
   }
 
   protected signOut(): void {
-    this.signOutError.set(null);
+    this.snackbar.dismiss();
     this.signingOut.set(true);
     this.auth
       .logout()
       .pipe(finalize(() => this.signingOut.set(false)))
       .subscribe({
         next: () => this.router.navigateByUrl('/login'),
-        error: (error) => this.signOutError.set(genericErrorMessage(error)),
+        error: (error) => this.snackbar.failure(genericErrorMessage(error)),
       });
   }
 

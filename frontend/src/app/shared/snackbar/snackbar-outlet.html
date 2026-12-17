@@ -1,0 +1,32 @@
+<div role="status">
+  @if (message()?.kind === 'success') {
+    <ng-container [ngTemplateOutlet]="bar" />
+  }
+</div>
+<div role="alert">
+  @if (message()?.kind === 'failure') {
+    <ng-container [ngTemplateOutlet]="bar" />
+  }
+</div>
+
+<ng-template #bar>
+  @if (message(); as message) {
+    <div class="bar" [class.failure]="message.kind === 'failure'">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        @if (message.kind === 'success') {
+          <path d="m5 12.5 4.5 4.5L19 7.5" />
+        } @else {
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7.5v5.5M12 16.4v.1" />
+        }
+      </svg>
+      <p>{{ message.text }}</p>
+      @if (message.action; as action) {
+        <button type="button" class="action" (click)="run(action)">{{ action.label }}</button>
+      }
+      <button type="button" class="close" aria-label="Dismiss message" (click)="dismiss()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+      </button>
+    </div>
+  }
+</ng-template>

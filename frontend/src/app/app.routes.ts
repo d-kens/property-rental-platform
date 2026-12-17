@@ -17,6 +17,33 @@ export const routes: Routes = [
         data: { heading: 'Dashboard' },
         loadComponent: () => import('./pages/dashboard/dashboard').then((m) => m.Dashboard),
       },
+      {
+        path: 'account',
+        title: 'Account settings | Movanta',
+        data: { heading: 'Account settings' },
+        loadComponent: () =>
+          import('./pages/account/account-settings').then((m) => m.AccountSettings),
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('./pages/account/profile-form/profile-form').then((m) => m.ProfileForm),
+          },
+          {
+            path: 'password',
+            title: 'Change password | Movanta',
+            loadComponent: () =>
+              import('./pages/account/password-form/password-form').then((m) => m.PasswordForm),
+          },
+          {
+            path: 'delete',
+            title: 'Delete account | Movanta',
+            loadComponent: () =>
+              import('./pages/account/delete-form/delete-form').then((m) => m.DeleteForm),
+          },
+        ],
+      },
     ],
   },
   {

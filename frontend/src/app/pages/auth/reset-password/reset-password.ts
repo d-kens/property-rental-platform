@@ -6,18 +6,19 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { genericErrorMessage, problemOf, statusOf } from '../../../core/http/problem-detail';
 import { focusFirstInvalid } from '../../../shared/forms/focus-first-invalid';
-import { FormAlert } from '../../../shared/forms/form-alert';
 import { TextField } from '../../../shared/forms/text-field';
 import { newPasswordValidators } from '../../../shared/forms/validators';
 import { StatusIcon } from '../../../shared/status-icon/status-icon';
+import { Snackbar } from '../../../shared/snackbar/snackbar';
 
 @Component({
   selector: 'app-reset-password',
-  imports: [ReactiveFormsModule, RouterLink, TextField, FormAlert, StatusIcon],
+  imports: [ReactiveFormsModule, RouterLink, TextField, StatusIcon],
   templateUrl: './reset-password.html',
 })
 export class ResetPassword {
   private readonly auth = inject(AuthService);
+  private readonly snackbar = inject(Snackbar);
   private readonly router = inject(Router);
   private readonly token = inject(ActivatedRoute).snapshot.queryParamMap.get('token');
 
@@ -27,7 +28,6 @@ export class ResetPassword {
   protected readonly linkInvalid = signal(!this.token);
   protected readonly submitted = signal(false);
   protected readonly submitting = signal(false);
-  protected readonly error = signal<string | null>(null);
 
   constructor() {
     if (this.token) {
@@ -40,7 +40,7 @@ export class ResetPassword {
       return;
     }
     this.submitted.set(true);
-    this.error.set(null);
+    this.snackbar.dismiss();
     if (this.form.invalid) {
       focusFirstInvalid(this.form);
       return;
@@ -51,7 +51,10 @@ export class ResetPassword {
       .resetPassword(this.token, this.form.getRawValue().newPassword)
       .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
-        next: () => this.router.navigateByUrl('/login', { state: { passwordUpdated: true } }),
+        next: () => {
+          this.snackbar.success('Password updated. You can now sign in.');
+          this.router.navigateByUrl('/login');
+        },
         error: (error) => this.showError(error),
       });
   }
@@ -60,7 +63,7 @@ export class ResetPassword {
     if (statusOf(error) === 400 && !problemOf(error).errors) {
       this.linkInvalid.set(true);
     } else {
-      this.error.set(genericErrorMessage(error));
+      this.snackbar.failure(genericErrorMessage(error));
     }
   }
 }

@@ -12,7 +12,7 @@ describe('ResetPassword', () => {
 
     expect(body).toEqual({ token: 'abc', newPassword: 'new-secret123' });
     expect(page.router.url).toBe('/login');
-    expect(page.text).toContain('Password updated. You can now sign in.');
+    expect(page.success).toContain('Password updated. You can now sign in.');
   });
 
   it('removes the token from the address bar', async () => {

@@ -46,6 +46,13 @@ input:focus {
   outline-offset: 0;
 }
 
+input:disabled {
+  border-color: var(--line);
+  background: var(--page);
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
 input[aria-invalid='true'] {
   border-color: var(--error);
 }

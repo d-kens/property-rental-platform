@@ -3,12 +3,11 @@ import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { genericErrorMessage, statusOf } from '../../../core/http/problem-detail';
-import { FormAlert } from '../../../shared/forms/form-alert';
 import { StatusIcon } from '../../../shared/status-icon/status-icon';
 
 @Component({
   selector: 'app-verify-email',
-  imports: [RouterLink, FormAlert, StatusIcon],
+  imports: [RouterLink, StatusIcon],
   templateUrl: './verify-email.html',
 })
 export class VerifyEmail {

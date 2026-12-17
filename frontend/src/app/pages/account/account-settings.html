@@ -1,0 +1,24 @@
+<nav aria-label="Account settings">
+  @for (tab of tabs; track tab.path) {
+    <a
+      [routerLink]="tab.path"
+      routerLinkActive="active"
+      [routerLinkActiveOptions]="{ exact: true }"
+      ariaCurrentWhenActive="page"
+      >{{ tab.label }}</a
+    >
+  }
+</nav>
+
+<div class="content">
+  @if (user()) {
+    <router-outlet />
+  } @else if (loadFailed()) {
+    <p class="notice" role="alert">
+      We couldn't load your account.
+      <button type="button" class="text-button" (click)="reload()">Try again</button>
+    </p>
+  } @else {
+    <p class="notice" role="status">Loading your account…</p>
+  }
+</div>

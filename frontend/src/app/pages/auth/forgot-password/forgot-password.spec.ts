@@ -33,7 +33,7 @@ describe('ForgotPassword', () => {
     const body = await page.respond('/auth/forgot-password', SENT, 202);
 
     expect(body).toEqual({ email: 'jane@example.com' });
-    expect(page.text).toContain('another link to choose a new password is on its way');
+    expect(page.success).toContain('another link is on its way');
     expect(page.text).toContain('Send another link in 60s');
   });
 
@@ -48,7 +48,7 @@ describe('ForgotPassword', () => {
     await page.click('Send another link');
     await page.respond('/auth/forgot-password', {}, 500);
 
-    expect(page.text).toContain('Something went wrong on our side');
+    expect(page.failure).toContain('Something went wrong on our side');
     expect(page.text).toContain('Check your email');
   });
 
@@ -58,7 +58,7 @@ describe('ForgotPassword', () => {
     await page.submit();
     await page.respond('/auth/forgot-password', {}, 500);
 
-    expect(page.text).toContain('Something went wrong on our side');
+    expect(page.failure).toContain('Something went wrong on our side');
     expect(page.input('email').value).toBe('jane@example.com');
   });
 });

@@ -1,6 +1,5 @@
 import { AuthPage } from '../../testing/auth-page';
 import { JANE } from '../../testing/users';
-import { NAV_ITEMS } from './nav-items';
 
 describe('AppLayout', () => {
   async function signIn(): Promise<AuthPage> {
@@ -20,7 +19,7 @@ describe('AppLayout', () => {
     await page.click('Send again');
     await page.respond('/auth/resend-verification', { retryAfterSeconds: 60 }, 202);
 
-    expect(page.text).toContain("We've sent another link to jane@example.com.");
+    expect(page.success).toContain("We've sent another link to jane@example.com.");
     expect(page.text).toContain('Send again in 60s');
   });
 
@@ -30,7 +29,7 @@ describe('AppLayout', () => {
     await page.click('Send again');
     await page.respond('/auth/resend-verification', { retryAfterSeconds: 40 }, 429);
 
-    expect(page.text).toContain('We sent a link to jane@example.com recently.');
+    expect(page.failure).toContain('We sent a link to jane@example.com recently.');
     expect(page.text).toContain('Send again in 40s');
   });
 
@@ -40,7 +39,7 @@ describe('AppLayout', () => {
     await page.click('Send again');
     await page.respond('/auth/resend-verification', {}, 500);
 
-    expect(page.text).toContain('Something went wrong on our side');
+    expect(page.failure).toContain('Something went wrong on our side');
     expect(page.text).toContain('Send again');
   });
 
@@ -56,19 +55,16 @@ describe('AppLayout', () => {
     await page.respond('/auth/me', JANE);
 
     expect(page.query('h1')!.textContent).toBe('Dashboard');
-    expect(page.query('nav')).toBeNull();
-    expect(page.query('[aria-label="Open menu"]')).toBeNull();
     expect(page.query('.avatar')!.textContent!.trim()).toBe('JD');
     expect(page.query('.account-menu')!.textContent).toContain('Jane Doe');
     expect(page.query('.account-menu')!.textContent).toContain('jane@example.com');
   });
 
   it('lists menu items, and opens and closes them on phones', async () => {
-    NAV_ITEMS.push({ label: 'Example', path: '/dashboard', icon: 'M4 4h16' });
-    onTestFinished(() => void NAV_ITEMS.pop());
     const page = await signIn();
     await page.respond('/auth/me', JANE);
-    expect(page.query('aside a[aria-current="page"]')!.textContent!.trim()).toBe('Example');
+    expect(page.query('aside nav')!.textContent!.trim()).toBe('Account settings');
+    expect(page.query('aside a[aria-current="page"]')).toBeNull();
     const dialog = page.query('dialog') as HTMLDialogElement;
     dialog.showModal = () => dialog.setAttribute('open', '');
     dialog.close = () => dialog.removeAttribute('open');
@@ -79,6 +75,7 @@ describe('AppLayout', () => {
     dialog.querySelector<HTMLElement>('nav a')!.click();
     await page.settle();
     expect(dialog.hasAttribute('open')).toBe(false);
+    expect(page.router.url).toBe('/account');
   });
 
   it('signs out', async () => {
@@ -96,7 +93,7 @@ describe('AppLayout', () => {
     await page.click('Sign out');
     await page.respond('/auth/logout', {}, 500);
 
-    expect(page.query('.account-menu')!.textContent).toContain('Something went wrong on our side');
+    expect(page.failure).toContain('Something went wrong on our side');
     expect(page.router.url).toBe('/dashboard');
   });
 

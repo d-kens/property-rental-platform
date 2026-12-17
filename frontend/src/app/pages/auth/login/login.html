@@ -1,7 +1,5 @@
 <h1>Sign in</h1>
-@if (passwordUpdated) {
-  <p class="success" role="status">Password updated. You can now sign in.</p>
-} @else if (sessionEnded) {
+@if (sessionEnded) {
   <p class="lede" role="status">Your session has ended. Sign in again to carry on.</p>
 }
 
@@ -30,7 +28,6 @@
       >Forgot password?</a
     >
   </app-text-field>
-  <app-form-alert [message]="error()" />
   <button type="submit" class="button" [disabled]="submitting()">
     {{ submitting() ? 'Signing in…' : 'Sign in' }}
   </button>

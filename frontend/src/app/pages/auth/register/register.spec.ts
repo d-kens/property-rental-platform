@@ -57,7 +57,7 @@ describe('Register', () => {
     await page.submit();
     await page.respond('/auth/register', { detail: 'Email is already registered' }, 409);
 
-    expect(page.text).toContain('This email already has an account.');
+    expect(page.failure).toContain('This email already has an account.');
     expect(page.input('email').getAttribute('aria-invalid')).toBe('true');
 
     await page.click('Sign in instead');
@@ -71,7 +71,7 @@ describe('Register', () => {
     await page.submit();
     await page.respond('/auth/register', { detail: 'Phone number is already registered' }, 409);
 
-    expect(page.text).toContain('Another account uses this phone number');
+    expect(page.failure).toContain('Another account uses this phone number');
     expect(page.input('phoneNumber').getAttribute('aria-invalid')).toBe('true');
   });
 });
