@@ -1,6 +1,7 @@
 package com.example.backend.auth.controller;
 
 import com.example.backend.auth.dto.AuthTokens;
+import com.example.backend.auth.dto.ChangePasswordRequest;
 import com.example.backend.auth.dto.DeleteAccountRequest;
 import com.example.backend.auth.dto.LoginRequest;
 import com.example.backend.auth.dto.LoginResponse;
@@ -67,6 +68,12 @@ public class AuthController {
     public UserResponse updateProfile(
             @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdateProfileRequest request) {
         return authService.updateProfile(Long.valueOf(jwt.getSubject()), request);
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<LoginResponse> changePassword(
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChangePasswordRequest request) {
+        return withRefreshCookie(authService.changePassword(Long.valueOf(jwt.getSubject()), request));
     }
 
     @PostMapping("/delete-account")

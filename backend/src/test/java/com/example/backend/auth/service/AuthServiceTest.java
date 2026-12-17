@@ -1,11 +1,13 @@
 package com.example.backend.auth.service;
 
 import com.example.backend.auth.dto.AuthTokens;
+import com.example.backend.auth.dto.ChangePasswordRequest;
 import com.example.backend.auth.dto.LoginRequest;
 import com.example.backend.auth.dto.LoginResponse;
 import com.example.backend.auth.dto.RegisterRequest;
 import com.example.backend.auth.dto.UpdateProfileRequest;
 import com.example.backend.auth.entity.RefreshToken;
+import com.example.backend.auth.event.PasswordUpdated;
 import com.example.backend.auth.exception.AccountNotFoundException;
 import com.example.backend.auth.exception.AccountSuspendedException;
 import com.example.backend.auth.exception.EmailAlreadyRegisteredException;
@@ -13,6 +15,7 @@ import com.example.backend.auth.exception.IncorrectPasswordException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
 import com.example.backend.auth.exception.InvalidRefreshTokenException;
 import com.example.backend.auth.exception.PhoneNumberAlreadyRegisteredException;
+import com.example.backend.auth.repository.PasswordResetTokenRepository;
 import com.example.backend.auth.repository.RefreshTokenRepository;
 import com.example.backend.user.dto.UserResponse;
 import com.example.backend.user.entity.Role;
@@ -23,9 +26,11 @@ import com.example.backend.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDateTime;
@@ -37,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -57,7 +63,13 @@ class AuthServiceTest {
     private RefreshTokenRepository refreshTokenRepository;
 
     @Mock
+    private PasswordResetTokenRepository passwordResetTokenRepository;
+
+    @Mock
     private EmailVerificationService emailVerificationService;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private AuthService authService;
@@ -365,6 +377,50 @@ class AuthServiceTest {
     }
 
     @Test
+    void changePasswordEndsOtherSessionsAndIssuesNewTokens() {
+        User user = activeUser();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("secret123", "hashed")).thenReturn(true);
+        when(passwordEncoder.encode("new-secret123")).thenReturn("new-hashed");
+        when(tokenService.generateAccessToken(user)).thenReturn("new-access");
+        when(tokenService.createRefreshToken(user)).thenReturn("new-refresh");
+
+        AuthTokens tokens = authService.changePassword(1L, new ChangePasswordRequest("secret123", "new-secret123"));
+
+        assertThat(user.getPasswordHash()).isEqualTo("new-hashed");
+        assertThat(tokens.response().accessToken()).isEqualTo("new-access");
+        assertThat(tokens.refreshToken()).isEqualTo("new-refresh");
+        InOrder order = inOrder(refreshTokenRepository, tokenService);
+        order.verify(refreshTokenRepository).revokeAllByUserId(eq(1L), any());
+        order.verify(tokenService).createRefreshToken(user);
+        verify(passwordResetTokenRepository).markAllUsedByUserId(eq(1L), any());
+        verify(eventPublisher).publishEvent(new PasswordUpdated(1L, "jane@example.com", "Jane", "Doe"));
+    }
+
+    @Test
+    void changePasswordRejectsWrongCurrentPassword() {
+        User user = activeUser();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong", "hashed")).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.changePassword(1L, new ChangePasswordRequest("wrong", "new-secret123")))
+                .isInstanceOf(IncorrectPasswordException.class);
+        assertPasswordUnchanged(user);
+    }
+
+    @Test
+    void changePasswordRejectsSuspendedUser() {
+        User user = activeUser();
+        user.setStatus(UserStatus.SUSPENDED);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> authService.changePassword(
+                1L, new ChangePasswordRequest("secret123", "new-secret123")))
+                .isInstanceOf(AccountSuspendedException.class);
+        assertPasswordUnchanged(user);
+    }
+
+    @Test
     void deleteAccountDeletesUserWithCorrectPassword() {
         User user = activeUser();
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
@@ -415,6 +471,13 @@ class AuthServiceTest {
         token.setExpiresAt(expiresAt);
         token.setRevokedAt(revokedAt);
         return token;
+    }
+
+    private void assertPasswordUnchanged(User user) {
+        assertThat(user.getPasswordHash()).isEqualTo("hashed");
+        verify(refreshTokenRepository, never()).revokeAllByUserId(anyLong(), any());
+        verify(tokenService, never()).createRefreshToken(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     private void assertUnauthorized(LoginRequest request) {

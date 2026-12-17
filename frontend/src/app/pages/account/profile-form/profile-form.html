@@ -1,0 +1,46 @@
+<h2>Your profile</h2>
+<p class="lede">Your name and how to reach you.</p>
+
+<form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="names">
+    <app-text-field
+      fieldId="firstName"
+      label="First name"
+      autocomplete="given-name"
+      requiredMessage="Enter your first name"
+      [control]="form.controls.firstName"
+      [submitted]="submitted()"
+    />
+    <app-text-field
+      fieldId="lastName"
+      label="Last name"
+      autocomplete="family-name"
+      requiredMessage="Enter your last name"
+      [control]="form.controls.lastName"
+      [submitted]="submitted()"
+    />
+  </div>
+  <app-text-field
+    fieldId="email"
+    label="Email"
+    type="email"
+    autocomplete="email"
+    [hint]="emailHint()"
+    [control]="form.controls.email"
+    [submitted]="submitted()"
+  />
+  <app-text-field
+    fieldId="phoneNumber"
+    label="Phone number"
+    type="tel"
+    autocomplete="tel"
+    placeholder="0712 345 678"
+    [control]="form.controls.phoneNumber"
+    [submitted]="submitted()"
+    [rejected]="taken()"
+    >Optional</app-text-field
+  >
+  <button type="submit" class="button fit" [disabled]="submitting()">
+    {{ submitting() ? 'Saving changes…' : 'Save changes' }}
+  </button>
+</form>

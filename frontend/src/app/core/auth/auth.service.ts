@@ -3,10 +3,12 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, firstValueFrom, map, switchMap, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  ChangePasswordRequest,
   EmailSentResponse,
   LoginRequest,
   LoginResponse,
   RegisterRequest,
+  UpdateProfileRequest,
   User,
 } from './auth.models';
 
@@ -18,11 +20,13 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly token = signal<string | null>(null);
   private readonly account = signal<User | null>(null);
+  private readonly loadFailed = signal(false);
   private restoring: Promise<boolean> | null = null;
 
   readonly accessToken = this.token.asReadonly();
   readonly isSignedIn = computed(() => this.token() !== null);
   readonly user = this.account.asReadonly();
+  readonly userLoadFailed = this.loadFailed.asReadonly();
 
   login(request: LoginRequest): Observable<void> {
     return this.http
@@ -56,7 +60,31 @@ export class AuthService {
   }
 
   loadUser(): Observable<User> {
-    return this.http.get<User>(`${AUTH_URL}/me`).pipe(tap((user) => this.account.set(user)));
+    this.loadFailed.set(false);
+    return this.http.get<User>(`${AUTH_URL}/me`).pipe(
+      tap({
+        next: (user) => this.account.set(user),
+        error: () => this.loadFailed.set(true),
+      }),
+    );
+  }
+
+  updateProfile(request: UpdateProfileRequest): Observable<User> {
+    return this.http
+      .put<User>(`${AUTH_URL}/me`, request)
+      .pipe(tap((user) => this.account.set(user)));
+  }
+
+  changePassword(request: ChangePasswordRequest): Observable<void> {
+    return this.http
+      .post<LoginResponse>(`${AUTH_URL}/change-password`, request)
+      .pipe(map((response) => this.token.set(response.accessToken)));
+  }
+
+  deleteAccount(password: string): Observable<void> {
+    return this.http
+      .post<void>(`${AUTH_URL}/delete-account`, { password })
+      .pipe(tap(() => this.endSession()));
   }
 
   logout(): Observable<void> {

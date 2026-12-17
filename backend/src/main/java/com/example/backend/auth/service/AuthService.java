@@ -1,11 +1,13 @@
 package com.example.backend.auth.service;
 
 import com.example.backend.auth.dto.AuthTokens;
+import com.example.backend.auth.dto.ChangePasswordRequest;
 import com.example.backend.auth.dto.LoginRequest;
 import com.example.backend.auth.dto.LoginResponse;
 import com.example.backend.auth.dto.RegisterRequest;
 import com.example.backend.auth.dto.UpdateProfileRequest;
 import com.example.backend.auth.entity.RefreshToken;
+import com.example.backend.auth.event.PasswordUpdated;
 import com.example.backend.auth.exception.AccountNotFoundException;
 import com.example.backend.auth.exception.AccountSuspendedException;
 import com.example.backend.auth.exception.EmailAlreadyRegisteredException;
@@ -13,6 +15,7 @@ import com.example.backend.auth.exception.IncorrectPasswordException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
 import com.example.backend.auth.exception.InvalidRefreshTokenException;
 import com.example.backend.auth.exception.PhoneNumberAlreadyRegisteredException;
+import com.example.backend.auth.repository.PasswordResetTokenRepository;
 import com.example.backend.auth.repository.RefreshTokenRepository;
 import com.example.backend.common.PhoneNumbers;
 import com.example.backend.user.dto.UserResponse;
@@ -22,6 +25,7 @@ import com.example.backend.user.entity.UserStatus;
 import com.example.backend.user.exception.OwnAdminAccountException;
 import com.example.backend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +41,9 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final EmailVerificationService emailVerificationService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public UserResponse register(RegisterRequest request) {
@@ -88,6 +94,27 @@ public class AuthService {
         user.setLastName(request.lastName().trim());
         user.setPhoneNumber(phoneNumber);
         return UserResponse.from(user);
+    }
+
+    @Transactional
+    public AuthTokens changePassword(Long userId, ChangePasswordRequest request) {
+        User user = userRepository.findById(userId).orElseThrow(AccountNotFoundException::new);
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new AccountSuspendedException();
+        }
+        if (user.getPasswordHash() == null
+                || !passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new IncorrectPasswordException();
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        refreshTokenRepository.revokeAllByUserId(userId, now);
+        passwordResetTokenRepository.markAllUsedByUserId(userId, now);
+
+        eventPublisher.publishEvent(new PasswordUpdated(
+                user.getId(), user.getEmail(), user.getFirstName(), user.getLastName()));
+        return issueTokens(user);
     }
 
     @Transactional

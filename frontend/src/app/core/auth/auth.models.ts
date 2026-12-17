@@ -17,11 +17,23 @@ export interface RegisterRequest {
   phoneNumber: string | null;
 }
 
+export interface UpdateProfileRequest {
+  firstName: string;
+  lastName: string;
+  phoneNumber: string | null;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export interface User {
   id: number;
   email: string;
   firstName: string;
   lastName: string;
+  phoneNumber: string | null;
   emailVerified: boolean;
 }
 

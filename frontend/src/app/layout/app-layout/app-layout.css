@@ -172,12 +172,6 @@ svg {
   background: var(--page);
 }
 
-.error {
-  padding: 0.25rem 0.75rem 0.5rem;
-  color: var(--error);
-  font-size: 0.875rem;
-}
-
 dialog {
   width: 17rem;
   max-width: 85vw;

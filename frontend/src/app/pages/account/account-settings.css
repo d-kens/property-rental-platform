@@ -1,0 +1,56 @@
+:host {
+  display: block;
+}
+
+nav {
+  display: flex;
+  gap: 1.5rem;
+  margin: -1.5rem -1.25rem 0;
+  padding: 0 1.25rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+nav a {
+  flex: none;
+  padding: 1rem 0 0.875rem;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-soft);
+  line-height: 1.5rem;
+  text-decoration: none;
+}
+
+nav a:hover {
+  color: var(--ink);
+}
+
+nav a:focus-visible {
+  outline-offset: -2px;
+}
+
+nav a.active {
+  border-bottom-color: var(--brand);
+  color: var(--brand);
+}
+
+.content {
+  max-width: 40rem;
+  padding-top: 1.75rem;
+}
+
+.notice {
+  color: var(--ink-soft);
+}
+
+@media (min-width: 64rem) {
+  nav {
+    gap: 2rem;
+    margin: -2rem -2rem 0;
+    padding: 0 2rem;
+  }
+
+  .content {
+    padding-top: 2.5rem;
+  }
+}

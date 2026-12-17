@@ -27,8 +27,8 @@
     @case ('failed') {
       <app-status-icon name="problem" />
       <h1>We couldn't verify your email</h1>
+      <p class="lede">{{ error() }}</p>
       <div class="form">
-        <app-form-alert [message]="error()" />
         <button type="button" class="button" (click)="verify()">Try again</button>
       </div>
     }

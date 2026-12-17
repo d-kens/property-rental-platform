@@ -36,7 +36,7 @@ describe('Login', () => {
     await page.submit();
     await page.respond('/auth/login', {}, status);
 
-    expect(page.text).toContain(message);
+    expect(page.failure).toContain(message);
     expect(page.router.url).toBe('/login');
   });
 

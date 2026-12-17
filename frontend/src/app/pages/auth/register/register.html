@@ -50,11 +50,6 @@
     [control]="form.controls.password"
     [submitted]="submitted()"
   />
-  <app-form-alert [message]="error()">
-    @if (taken() === 'email') {
-      <a routerLink="/login" [state]="{ email: form.controls.email.value }">Sign in instead</a>
-    }
-  </app-form-alert>
   <button type="submit" class="button" [disabled]="submitting()">
     {{ submitting() ? 'Creating account…' : 'Create account' }}
   </button>

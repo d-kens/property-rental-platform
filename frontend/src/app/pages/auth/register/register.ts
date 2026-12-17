@@ -5,7 +5,6 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { genericErrorMessage, problemOf, statusOf } from '../../../core/http/problem-detail';
 import { focusFirstInvalid } from '../../../shared/forms/focus-first-invalid';
-import { FormAlert } from '../../../shared/forms/form-alert';
 import { TextField } from '../../../shared/forms/text-field';
 import {
   emailValidators,
@@ -13,17 +12,19 @@ import {
   notBlank,
   phoneNumber,
 } from '../../../shared/forms/validators';
+import { Snackbar } from '../../../shared/snackbar/snackbar';
 
 type TakenField = 'email' | 'phoneNumber';
 
 @Component({
   selector: 'app-register',
-  imports: [ReactiveFormsModule, RouterLink, TextField, FormAlert],
+  imports: [ReactiveFormsModule, RouterLink, TextField],
   templateUrl: './register.html',
   styleUrl: './register.css',
 })
 export class Register {
   private readonly auth = inject(AuthService);
+  private readonly snackbar = inject(Snackbar);
   private readonly router = inject(Router);
 
   protected readonly form = inject(NonNullableFormBuilder).group({
@@ -35,7 +36,6 @@ export class Register {
   });
   protected readonly submitted = signal(false);
   protected readonly submitting = signal(false);
-  protected readonly error = signal<string | null>(null);
   protected readonly taken = signal<TakenField | null>(null);
 
   protected submit(): void {
@@ -43,7 +43,7 @@ export class Register {
       return;
     }
     this.submitted.set(true);
-    this.error.set(null);
+    this.snackbar.dismiss();
     this.taken.set(null);
     if (this.form.invalid) {
       focusFirstInvalid(this.form);
@@ -65,14 +65,20 @@ export class Register {
     const detail = problemOf(error).detail ?? '';
     if (statusOf(error) === 409 && detail.startsWith('Email')) {
       this.taken.set('email');
-      this.error.set('This email already has an account.');
+      this.snackbar.failure('This email already has an account.', {
+        label: 'Sign in instead',
+        run: () =>
+          this.router.navigateByUrl('/login', {
+            state: { email: this.form.getRawValue().email },
+          }),
+      });
     } else if (statusOf(error) === 409 && detail.startsWith('Phone')) {
       this.taken.set('phoneNumber');
-      this.error.set(
+      this.snackbar.failure(
         'Another account uses this phone number. Use a different one or leave it out.',
       );
     } else {
-      this.error.set(genericErrorMessage(error));
+      this.snackbar.failure(genericErrorMessage(error));
     }
   }
 }

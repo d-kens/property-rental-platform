@@ -6,19 +6,20 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { genericErrorMessage } from '../../../core/http/problem-detail';
 import { focusFirstInvalid } from '../../../shared/forms/focus-first-invalid';
 import { Countdown } from '../../../shared/countdown/countdown';
-import { FormAlert } from '../../../shared/forms/form-alert';
 import { TextField } from '../../../shared/forms/text-field';
 import { emailValidators } from '../../../shared/forms/validators';
 import { StatusIcon } from '../../../shared/status-icon/status-icon';
+import { Snackbar } from '../../../shared/snackbar/snackbar';
 
 @Component({
   selector: 'app-forgot-password',
-  imports: [ReactiveFormsModule, RouterLink, TextField, FormAlert, StatusIcon],
+  imports: [ReactiveFormsModule, RouterLink, TextField, StatusIcon],
   templateUrl: './forgot-password.html',
   styleUrl: './forgot-password.css',
 })
 export class ForgotPassword {
   private readonly auth = inject(AuthService);
+  private readonly snackbar = inject(Snackbar);
   private readonly navigationState = inject(Router).currentNavigation()?.extras.state;
 
   protected readonly form = inject(NonNullableFormBuilder).group({
@@ -26,9 +27,7 @@ export class ForgotPassword {
   });
   protected readonly submitted = signal(false);
   protected readonly submitting = signal(false);
-  protected readonly error = signal<string | null>(null);
   protected readonly sentTo = signal<string | null>(null);
-  protected readonly resent = signal(false);
   protected readonly wait = new Countdown();
 
   protected submit(): void {
@@ -36,7 +35,7 @@ export class ForgotPassword {
       return;
     }
     this.submitted.set(true);
-    this.error.set(null);
+    this.snackbar.dismiss();
     if (this.form.invalid) {
       focusFirstInvalid(this.form);
       return;
@@ -46,24 +45,25 @@ export class ForgotPassword {
   }
 
   protected send(email: string): void {
-    this.error.set(null);
+    this.snackbar.dismiss();
     this.submitting.set(true);
     this.auth
       .forgotPassword(email)
       .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
         next: ({ retryAfterSeconds }) => {
-          this.resent.set(this.sentTo() !== null);
+          if (this.sentTo()) {
+            this.snackbar.success('If this address has an account, another link is on its way.');
+          }
           this.sentTo.set(email);
           this.wait.start(retryAfterSeconds);
         },
-        error: (error) => this.error.set(genericErrorMessage(error)),
+        error: (error) => this.snackbar.failure(genericErrorMessage(error)),
       });
   }
 
   protected changeEmail(): void {
-    this.error.set(null);
-    this.resent.set(false);
+    this.snackbar.dismiss();
     this.sentTo.set(null);
     this.wait.stop();
   }

@@ -5,5 +5,6 @@ export const JANE: User = {
   email: 'jane@example.com',
   firstName: 'Jane',
   lastName: 'Doe',
+  phoneNumber: '+254712345678',
   emailVerified: false,
 };

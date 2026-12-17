@@ -139,16 +139,23 @@ button {
   color: var(--ink-faint);
 }
 
+.button.fit {
+  justify-self: start;
+  width: auto;
+  padding-inline: 1.25rem;
+}
+
+.button.danger {
+  background: var(--error);
+}
+
+.button.danger:hover {
+  background: #8c1d18;
+}
+
 .button:disabled:not(.secondary) {
   background: var(--ink-faint);
   cursor: progress;
-}
-
-app-form-alert a,
-app-form-alert a:hover {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 
 .text-button {
@@ -172,17 +179,6 @@ app-form-alert a:hover {
   font-size: 0.9375rem;
   line-height: 1.5rem;
   text-align: center;
-}
-
-.success {
-  margin-top: 1rem;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid #bfdccb;
-  border-radius: 8px;
-  background: #edf7f1;
-  color: #1b5e3b;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
