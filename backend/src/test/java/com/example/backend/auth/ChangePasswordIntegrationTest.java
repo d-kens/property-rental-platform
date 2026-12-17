@@ -90,7 +90,7 @@ class ChangePasswordIntegrationTest {
     void sendsPasswordUpdatedEmail() throws Exception {
         changePassword(accessToken(signIn()), "secret123", "new-secret123").andExpect(status().isOk());
 
-        verify(novuClient, timeout(5000)).trigger("PASSWORD_UPDATED",
+        verify(novuClient, timeout(5000)).trigger("UPDATED_PASSWORD",
                 new NovuSubscriber(jane.getId().toString(), "jane@example.com", "Jane", "Doe"),
                 Map.of("firstName", "Jane"));
     }
@@ -105,7 +105,7 @@ class ChangePasswordIntegrationTest {
 
         login("secret123").andExpect(status().isOk());
         refresh(session.getCookie("refresh_token")).andExpect(status().isOk());
-        verify(novuClient, after(300).never()).trigger(eq("PASSWORD_UPDATED"), any(), any());
+        verify(novuClient, after(300).never()).trigger(eq("UPDATED_PASSWORD"), any(), any());
     }
 
     @Test

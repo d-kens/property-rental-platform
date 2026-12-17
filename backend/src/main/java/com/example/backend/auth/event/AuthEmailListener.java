@@ -22,7 +22,7 @@ import java.util.Map;
 public class AuthEmailListener {
 
     private static final String PASSWORD_RESET = "PASSWORD_RESET";
-    private static final String PASSWORD_UPDATED = "PASSWORD_UPDATED";
+    private static final String UPDATED_PASSWORD = "UPDATED_PASSWORD";
     private static final String EMAIL_VERIFICATION = "EMAIL_VERIFICATION";
     private static final String EMAIL_CHANGE_CONFIRMATION = "EMAIL_CHANGE_CONFIRMATION";
     private static final String EMAIL_CHANGE_REQUESTED = "EMAIL_CHANGE_REQUESTED";
@@ -54,7 +54,7 @@ public class AuthEmailListener {
         NovuSubscriber subscriber = new NovuSubscriber(
                 event.userId().toString(), event.email(), event.firstName(), event.lastName());
 
-        send(PASSWORD_UPDATED, subscriber, Map.of("firstName", event.firstName()));
+        send(UPDATED_PASSWORD, subscriber, Map.of("firstName", event.firstName()));
     }
 
     @Async

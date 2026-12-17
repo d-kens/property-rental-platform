@@ -58,7 +58,7 @@ class AuthEmailListenerTest {
     void sendsUpdatedEmail() {
         authEmailListener.sendUpdatedEmail(new PasswordUpdated(1L, "jane@example.com", "Jane", "Doe"));
 
-        verify(novuClient).trigger("PASSWORD_UPDATED", JANE, Map.of("firstName", "Jane"));
+        verify(novuClient).trigger("UPDATED_PASSWORD", JANE, Map.of("firstName", "Jane"));
     }
 
     @Test
@@ -106,7 +106,7 @@ class AuthEmailListenerTest {
 
     private static Stream<RuntimeException> novuFailures() {
         return Stream.of(
-                new NovuTriggerException("PASSWORD_UPDATED", "trigger_not_active"),
+                new NovuTriggerException("UPDATED_PASSWORD", "trigger_not_active"),
                 new ResourceAccessException("Connection refused"));
     }
 }
