@@ -8,7 +8,7 @@ describe('UndoEmailChange', () => {
     page.http.verify();
     expect(TestBed.inject(Location).path()).toBe('/undo-email-change');
 
-    await page.click("This wasn't me");
+    await page.click('Secure my account');
     const body = await page.respond('/auth/undo-email-change', { passwordResetToken: 'reset' });
 
     expect(body).toEqual({ token: 'abc' });
@@ -26,7 +26,7 @@ describe('UndoEmailChange', () => {
 
   it('offers a password reset when the link no longer works', async () => {
     const page = await AuthPage.open('/undo-email-change?token=old');
-    await page.click("This wasn't me");
+    await page.click('Secure my account');
     await page.respond('/auth/undo-email-change', {}, 400);
 
     expect(page.text).toContain('This link no longer works');
@@ -44,10 +44,10 @@ describe('UndoEmailChange', () => {
     [503, "Can't reach Movanta"],
   ])('explains a %i response and allows another try', async (status, message) => {
     const page = await AuthPage.open('/undo-email-change?token=abc');
-    await page.click("This wasn't me");
+    await page.click('Secure my account');
     await page.respond('/auth/undo-email-change', {}, status);
 
     expect(page.failure).toContain(message);
-    expect(page.text).toContain("This wasn't me");
+    expect(page.text).toContain('Secure my account');
   });
 });
