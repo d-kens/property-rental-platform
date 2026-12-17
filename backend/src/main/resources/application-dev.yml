@@ -17,3 +17,6 @@ app:
     url: http://localhost:4200/reset-password
   email-verification:
     url: http://localhost:4200/verify-email
+  email-change:
+    url: http://localhost:4200/confirm-email
+    undo-url: http://localhost:4200/undo-email-change

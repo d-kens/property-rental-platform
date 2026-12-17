@@ -33,9 +33,7 @@ describe('AccountSettings', () => {
     expect(page.input('firstName').value).toBe('Jane');
     expect(page.input('lastName').value).toBe('Doe');
     expect(page.input('phoneNumber').value).toBe('0712 345 678');
-    expect(page.input('email').value).toBe('jane@example.com');
-    expect(page.input('email').disabled).toBe(true);
-    expect(page.text).toContain('Not verified yet.');
+    expect(page.query('#newEmail')).toBeNull();
   });
 
   it('gives each tab its own address', async () => {
@@ -92,6 +90,70 @@ describe('AccountSettings', () => {
 
     expect(page.failure).toContain('Another account uses this phone number.');
     expect(page.input('phoneNumber').getAttribute('aria-invalid')).toBe('true');
+  });
+
+  async function openEmail(pending: string | null = null): Promise<AuthPage> {
+    const page = await open('Email');
+    await page.respond('/auth/change-email', { newEmail: pending });
+    return page;
+  }
+
+  async function changeEmail(page: AuthPage): Promise<void> {
+    await page.fill({ newEmail: 'new@example.com', currentPassword: 'secret123' });
+    await page.submit();
+  }
+
+  it('sends a link to the new email and shows that it is waiting', async () => {
+    const page = await openEmail();
+    expect(page.router.url).toBe('/account/email');
+    expect(page.text).toContain('You sign in with jane@example.com');
+    expect(page.query('.pending')).toBeNull();
+    await changeEmail(page);
+    const body = await page.respond('/auth/change-email', { retryAfterSeconds: 60 }, 202);
+
+    expect(body).toEqual({ newEmail: 'new@example.com', currentPassword: 'secret123' });
+    expect(page.success).toContain("We've sent a link to new@example.com.");
+    expect(page.query('.pending')!.textContent).toContain('new@example.com');
+    expect(page.input('newEmail').value).toBe('');
+    expect(page.text).toContain('You sign in with jane@example.com');
+  });
+
+  it('still shows a waiting email change after coming back', async () => {
+    const page = await openEmail('new@example.com');
+    expect(page.query('.pending')!.textContent).toContain('new@example.com');
+  });
+
+  it.each([
+    [400, "Your current password isn't right.", 'currentPassword'],
+    [409, 'Another account uses this email.', 'newEmail'],
+  ])('explains a %i response to an email change', async (status, message, field) => {
+    const page = await openEmail();
+    await changeEmail(page);
+    await page.respond('/auth/change-email', {}, status);
+
+    expect(page.failure).toContain(message);
+    expect(page.input(field).getAttribute('aria-invalid')).toBe('true');
+    expect(page.query('.pending')).toBeNull();
+  });
+
+  it('says when another email change can be requested', async () => {
+    const page = await openEmail();
+    await changeEmail(page);
+    await page.respond('/auth/change-email', { retryAfterSeconds: 90 }, 429);
+
+    expect(page.failure).toContain('Try again in 2 minutes.');
+  });
+
+  it('does not send an invalid or unchanged email', async () => {
+    const page = await openEmail();
+    await page.fill({ newEmail: 'new', currentPassword: 'secret123' });
+    await page.submit();
+    expect(page.text).toContain('Enter a full email address');
+
+    await page.fill({ newEmail: 'Jane@example.com' });
+    await page.submit();
+    expect(page.failure).toContain('This is already your email address.');
+    page.http.verify();
   });
 
   it('changes the password and carries on with the new token', async () => {

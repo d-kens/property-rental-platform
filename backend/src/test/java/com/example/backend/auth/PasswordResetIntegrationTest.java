@@ -152,7 +152,7 @@ class PasswordResetIntegrationTest {
     void resetPasswordSendsUpdatedEmail() throws Exception {
         resetPassword(requestToken(1), "new-secret123").andExpect(status().isNoContent());
 
-        verify(novuClient, timeout(5000)).trigger("PASSWORD_UPDATED",
+        verify(novuClient, timeout(5000)).trigger("UPDATED_PASSWORD",
                 new NovuSubscriber(jane.getId().toString(), "jane@example.com", "Jane", "Doe"),
                 Map.of("firstName", "Jane"));
     }
@@ -161,18 +161,18 @@ class PasswordResetIntegrationTest {
     void failedResetDoesNotSendUpdatedEmail() throws Exception {
         assertInvalidLink(resetPassword("unknown", "new-secret123"));
 
-        verify(novuClient, after(300).never()).trigger(eq("PASSWORD_UPDATED"), any(), any());
+        verify(novuClient, after(300).never()).trigger(eq("UPDATED_PASSWORD"), any(), any());
     }
 
     @Test
     void resetPasswordSucceedsWhenUpdatedEmailFails() throws Exception {
         String token = requestToken(1);
-        doThrow(new NovuTriggerException("PASSWORD_UPDATED", "error"))
-                .when(novuClient).trigger(eq("PASSWORD_UPDATED"), any(), any());
+        doThrow(new NovuTriggerException("UPDATED_PASSWORD", "error"))
+                .when(novuClient).trigger(eq("UPDATED_PASSWORD"), any(), any());
 
         resetPassword(token, "new-secret123").andExpect(status().isNoContent());
 
-        verify(novuClient, timeout(5000)).trigger(eq("PASSWORD_UPDATED"), any(), any());
+        verify(novuClient, timeout(5000)).trigger(eq("UPDATED_PASSWORD"), any(), any());
         login("new-secret123").andExpect(status().isOk());
     }
 

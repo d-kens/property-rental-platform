@@ -15,6 +15,7 @@ export class AccountSettings {
   protected readonly loadFailed = this.auth.userLoadFailed;
   protected readonly tabs = [
     { label: 'Profile', path: '/account' },
+    { label: 'Email', path: '/account/email' },
     { label: 'Password', path: '/account/password' },
     { label: 'Delete account', path: '/account/delete' },
   ];

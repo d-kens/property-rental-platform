@@ -156,7 +156,7 @@ class AuthControllerIntegrationTest {
     }
 
     @Test
-    void reusingRotatedTokenRevokesAllUserTokens() throws Exception {
+    void reusingRotatedTokenEndsThatSession() throws Exception {
         register("jane@example.com", null).andExpect(status().isCreated());
         Cookie loginCookie = loginCookie();
         Cookie rotatedCookie = refresh(loginCookie).andReturn().getResponse().getCookie("refresh_token");
@@ -167,6 +167,18 @@ class AuthControllerIntegrationTest {
 
         assertThat(storedToken(rotatedCookie).getRevokedAt()).isNotNull();
         refresh(rotatedCookie).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void reusingRotatedTokenKeepsOtherDevicesSignedIn() throws Exception {
+        register("jane@example.com", null).andExpect(status().isCreated());
+        Cookie stolen = loginCookie();
+        Cookie otherDevice = loginCookie();
+        refresh(stolen).andExpect(status().isOk());
+
+        refresh(stolen).andExpect(status().isUnauthorized());
+
+        refresh(otherDevice).andExpect(status().isOk());
     }
 
     @Test

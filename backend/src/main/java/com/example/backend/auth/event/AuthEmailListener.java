@@ -1,5 +1,6 @@
 package com.example.backend.auth.event;
 
+import com.example.backend.config.EmailChangeProperties;
 import com.example.backend.config.EmailVerificationProperties;
 import com.example.backend.config.PasswordResetProperties;
 import com.example.backend.notification.client.NovuClient;
@@ -21,12 +22,15 @@ import java.util.Map;
 public class AuthEmailListener {
 
     private static final String PASSWORD_RESET = "PASSWORD_RESET";
-    private static final String PASSWORD_UPDATED = "PASSWORD_UPDATED";
+    private static final String UPDATED_PASSWORD = "UPDATED_PASSWORD";
     private static final String EMAIL_VERIFICATION = "EMAIL_VERIFICATION";
+    private static final String EMAIL_CHANGE_CONFIRMATION = "EMAIL_CHANGE_CONFIRMATION";
+    private static final String EMAIL_CHANGE_REQUESTED = "EMAIL_CHANGE_REQUESTED";
 
     private final NovuClient novuClient;
     private final PasswordResetProperties passwordResetProperties;
     private final EmailVerificationProperties emailVerificationProperties;
+    private final EmailChangeProperties emailChangeProperties;
 
     @Async
     @TransactionalEventListener
@@ -50,7 +54,7 @@ public class AuthEmailListener {
         NovuSubscriber subscriber = new NovuSubscriber(
                 event.userId().toString(), event.email(), event.firstName(), event.lastName());
 
-        send(PASSWORD_UPDATED, subscriber, Map.of("firstName", event.firstName()));
+        send(UPDATED_PASSWORD, subscriber, Map.of("firstName", event.firstName()));
     }
 
     @Async
@@ -67,6 +71,39 @@ public class AuthEmailListener {
                 "expiresInHours", String.valueOf(emailVerificationProperties.tokenTtl().toHours()));
 
         send(EMAIL_VERIFICATION, subscriber, payload);
+    }
+
+    @Async
+    @TransactionalEventListener
+    public void sendEmailChangeConfirmation(EmailChangeRequested event) {
+        String confirmUrl = UriComponentsBuilder.fromUriString(emailChangeProperties.url())
+                .queryParam("token", event.rawToken())
+                .toUriString();
+        NovuSubscriber subscriber = new NovuSubscriber(
+                event.userId() + "-new-email", event.newEmail(), event.firstName(), event.lastName());
+        Map<String, String> payload = Map.of(
+                "firstName", event.firstName(),
+                "confirmUrl", confirmUrl,
+                "expiresInMinutes", String.valueOf(emailChangeProperties.tokenTtl().toMinutes()));
+
+        send(EMAIL_CHANGE_CONFIRMATION, subscriber, payload);
+    }
+
+    @Async
+    @TransactionalEventListener
+    public void sendEmailChangeWarning(EmailChangeRequested event) {
+        NovuSubscriber subscriber = new NovuSubscriber(
+                event.userId().toString(), event.currentEmail(), event.firstName(), event.lastName());
+
+        String undoUrl = UriComponentsBuilder.fromUriString(emailChangeProperties.undoUrl())
+                .queryParam("token", event.rawUndoToken())
+                .toUriString();
+        Map<String, String> payload = Map.of(
+                "firstName", event.firstName(),
+                "undoUrl", undoUrl,
+                "expiresInDays", String.valueOf(emailChangeProperties.undoTokenTtl().toDays()));
+
+        send(EMAIL_CHANGE_REQUESTED, subscriber, payload);
     }
 
     private void send(String workflowId, NovuSubscriber subscriber, Map<String, String> payload) {

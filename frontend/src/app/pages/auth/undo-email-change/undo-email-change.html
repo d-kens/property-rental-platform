@@ -1,0 +1,25 @@
+<app-status-icon name="problem" />
+@if (linkInvalid()) {
+  <div role="status">
+    <h1>This link no longer works</h1>
+    <p class="lede">
+      Undo links work once and expire after 7 days. If you can't sign in, reset your password.
+    </p>
+  </div>
+  <div class="form">
+    <a routerLink="/forgot-password" class="button">Reset your password</a>
+  </div>
+  <p class="below-form"><a routerLink="/login">Back to sign in</a></p>
+} @else {
+  <h1>Secure your account</h1>
+  <p class="lede">
+    If you didn't ask to change your email, we'll keep your old one and sign you out everywhere.
+    Your old password will stop working, so you'll then choose a new one.
+  </p>
+  <div class="form">
+    <button type="button" class="button" [disabled]="submitting()" (click)="undo()">
+      {{ submitting() ? 'Securing your account…' : 'Secure my account' }}
+    </button>
+  </div>
+  <p class="below-form">If you did ask for this, you can close this page.</p>
+}

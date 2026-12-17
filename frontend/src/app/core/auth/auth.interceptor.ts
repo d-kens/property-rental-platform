@@ -13,6 +13,8 @@ const PUBLIC_URLS = [
   'forgot-password',
   'reset-password',
   'verify-email',
+  'confirm-email-change',
+  'undo-email-change',
 ].map((path) => `${environment.apiUrl}/auth/${path}`);
 
 export const authInterceptor: HttpInterceptorFn = (request, next) => {

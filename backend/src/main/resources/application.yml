@@ -30,6 +30,11 @@ app:
   email-verification:
     token-ttl: 24h
     url: ${EMAIL_VERIFICATION_URL}
+  email-change:
+    token-ttl: 1h
+    url: ${EMAIL_CHANGE_URL}
+    undo-token-ttl: 7d
+    undo-url: ${EMAIL_CHANGE_UNDO_URL}
   email-limit:
     interval: 1m
     max-per-hour: 5

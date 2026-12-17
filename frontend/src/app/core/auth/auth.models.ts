@@ -28,6 +28,19 @@ export interface ChangePasswordRequest {
   newPassword: string;
 }
 
+export interface ChangeEmailRequest {
+  newEmail: string;
+  currentPassword: string;
+}
+
+export interface PendingEmailChange {
+  newEmail: string | null;
+}
+
+export interface UndoEmailChangeResponse {
+  passwordResetToken: string;
+}
+
 export interface User {
   id: number;
   email: string;

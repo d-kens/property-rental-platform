@@ -15,6 +15,7 @@ import com.example.backend.auth.exception.IncorrectPasswordException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
 import com.example.backend.auth.exception.InvalidRefreshTokenException;
 import com.example.backend.auth.exception.PhoneNumberAlreadyRegisteredException;
+import com.example.backend.auth.repository.EmailChangeTokenRepository;
 import com.example.backend.auth.repository.PasswordResetTokenRepository;
 import com.example.backend.auth.repository.RefreshTokenRepository;
 import com.example.backend.common.PhoneNumbers;
@@ -42,13 +43,15 @@ public class AuthService {
     private final TokenService tokenService;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final EmailChangeTokenRepository emailChangeTokenRepository;
     private final EmailVerificationService emailVerificationService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public UserResponse register(RegisterRequest request) {
         String email = request.email();
-        if (userRepository.existsByEmail(email)) {
+        if (userRepository.existsByEmail(email)
+                || emailChangeTokenRepository.isReserved(email, LocalDateTime.now())) {
             throw new EmailAlreadyRegisteredException();
         }
 
@@ -111,10 +114,11 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         refreshTokenRepository.revokeAllByUserId(userId, now);
         passwordResetTokenRepository.markAllUsedByUserId(userId, now);
+        emailChangeTokenRepository.markAllUsedByUserId(userId, now);
 
         eventPublisher.publishEvent(new PasswordUpdated(
                 user.getId(), user.getEmail(), user.getFirstName(), user.getLastName()));
-        return issueTokens(user);
+        return issueTokens(user, tokenService.createRefreshToken(user));
     }
 
     @Transactional
@@ -149,7 +153,7 @@ public class AuthService {
             throw new AccountSuspendedException();
         }
 
-        return issueTokens(user);
+        return issueTokens(user, tokenService.createRefreshToken(user));
     }
 
     @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
@@ -165,7 +169,7 @@ public class AuthService {
         LocalDateTime now = LocalDateTime.now();
 
         if (refreshToken.getRevokedAt() != null) {
-            refreshTokenRepository.revokeAllByUserId(user.getId(), now);
+            refreshTokenRepository.revokeAllBySessionId(refreshToken.getSessionId(), now);
             throw new InvalidRefreshTokenException();
         }
 
@@ -178,11 +182,11 @@ public class AuthService {
         }
 
         if (refreshTokenRepository.revokeIfActive(refreshToken.getId(), now) == 0) {
-            refreshTokenRepository.revokeAllByUserId(user.getId(), now);
+            refreshTokenRepository.revokeAllBySessionId(refreshToken.getSessionId(), now);
             throw new InvalidRefreshTokenException();
         }
 
-        return issueTokens(user);
+        return issueTokens(user, tokenService.createRefreshToken(user, refreshToken.getSessionId()));
     }
 
     @Transactional
@@ -195,9 +199,9 @@ public class AuthService {
                 .ifPresent(token -> refreshTokenRepository.revokeIfActive(token.getId(), LocalDateTime.now()));
     }
 
-    private AuthTokens issueTokens(User user) {
+    private AuthTokens issueTokens(User user, String refreshToken) {
         LoginResponse response = new LoginResponse(
                 tokenService.generateAccessToken(user), "Bearer", tokenService.accessTokenTtlSeconds());
-        return new AuthTokens(response, tokenService.createRefreshToken(user));
+        return new AuthTokens(response, refreshToken);
     }
 }

@@ -15,6 +15,7 @@ import com.example.backend.auth.exception.IncorrectPasswordException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
 import com.example.backend.auth.exception.InvalidRefreshTokenException;
 import com.example.backend.auth.exception.PhoneNumberAlreadyRegisteredException;
+import com.example.backend.auth.repository.EmailChangeTokenRepository;
 import com.example.backend.auth.repository.PasswordResetTokenRepository;
 import com.example.backend.auth.repository.RefreshTokenRepository;
 import com.example.backend.user.dto.UserResponse;
@@ -64,6 +65,9 @@ class AuthServiceTest {
 
     @Mock
     private PasswordResetTokenRepository passwordResetTokenRepository;
+
+    @Mock
+    private EmailChangeTokenRepository emailChangeTokenRepository;
 
     @Mock
     private EmailVerificationService emailVerificationService;
@@ -141,6 +145,15 @@ class AuthServiceTest {
     }
 
     @Test
+    void registerRejectsEmailReservedForUndoingAChange() {
+        RegisterRequest request = new RegisterRequest("old@example.com", "secret123", "John", "Doe", null);
+        when(emailChangeTokenRepository.isReserved(eq("old@example.com"), any())).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.register(request)).isInstanceOf(EmailAlreadyRegisteredException.class);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
     void registerRejectsDuplicatePhoneNumber() {
         RegisterRequest request = new RegisterRequest(
                 "jane@example.com", "secret123", "Jane", "Doe", "0712345678");
@@ -201,6 +214,7 @@ class AuthServiceTest {
                 .isInstanceOf(AccountSuspendedException.class);
         verify(tokenService, never()).generateAccessToken(any());
         verify(tokenService, never()).createRefreshToken(any());
+        verify(tokenService, never()).createRefreshToken(any(), any());
     }
 
     @Test
@@ -212,12 +226,12 @@ class AuthServiceTest {
         when(refreshTokenRepository.revokeIfActive(eq(10L), any())).thenReturn(1);
         when(tokenService.generateAccessToken(user)).thenReturn("token");
         when(tokenService.accessTokenTtlSeconds()).thenReturn(900L);
-        when(tokenService.createRefreshToken(user)).thenReturn("new");
+        when(tokenService.createRefreshToken(user, "session")).thenReturn("new");
 
         AuthTokens tokens = authService.refresh("old");
 
         assertThat(tokens).isEqualTo(new AuthTokens(new LoginResponse("token", "Bearer", 900), "new"));
-        verify(refreshTokenRepository, never()).revokeAllByUserId(anyLong(), any());
+        verify(refreshTokenRepository, never()).revokeAllBySessionId(any(), any());
     }
 
     @Test
@@ -242,28 +256,30 @@ class AuthServiceTest {
         when(refreshTokenRepository.findByTokenHash("old-hash")).thenReturn(Optional.of(stored));
 
         assertRefreshRejected("old");
-        verify(refreshTokenRepository, never()).revokeAllByUserId(anyLong(), any());
+        verify(refreshTokenRepository, never()).revokeAllBySessionId(any(), any());
     }
 
     @Test
-    void refreshWithRevokedTokenRevokesAllUserTokens() {
+    void refreshWithRevokedTokenEndsOnlyThatSession() {
         RefreshToken stored = storedToken(activeUser(), LocalDateTime.now().plusDays(1), LocalDateTime.now().minusHours(1));
         when(tokenService.hashToken("old")).thenReturn("old-hash");
         when(refreshTokenRepository.findByTokenHash("old-hash")).thenReturn(Optional.of(stored));
 
         assertRefreshRejected("old");
-        verify(refreshTokenRepository).revokeAllByUserId(eq(1L), any());
+        verify(refreshTokenRepository).revokeAllBySessionId(eq("session"), any());
+        verify(refreshTokenRepository, never()).revokeAllByUserId(anyLong(), any());
     }
 
     @Test
-    void refreshRevokesAllUserTokensWhenTokenWasRotatedConcurrently() {
+    void refreshEndsOnlyThatSessionWhenTokenWasRotatedConcurrently() {
         RefreshToken stored = storedToken(activeUser(), LocalDateTime.now().plusDays(1), null);
         when(tokenService.hashToken("old")).thenReturn("old-hash");
         when(refreshTokenRepository.findByTokenHash("old-hash")).thenReturn(Optional.of(stored));
         when(refreshTokenRepository.revokeIfActive(eq(10L), any())).thenReturn(0);
 
         assertRefreshRejected("old");
-        verify(refreshTokenRepository).revokeAllByUserId(eq(1L), any());
+        verify(refreshTokenRepository).revokeAllBySessionId(eq("session"), any());
+        verify(refreshTokenRepository, never()).revokeAllByUserId(anyLong(), any());
     }
 
     @Test
@@ -276,6 +292,7 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.refresh("old")).isInstanceOf(AccountSuspendedException.class);
         verify(tokenService, never()).createRefreshToken(any());
+        verify(tokenService, never()).createRefreshToken(any(), any());
     }
 
     @Test
@@ -323,6 +340,7 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.refresh(rawToken)).isInstanceOf(InvalidRefreshTokenException.class);
         verify(tokenService, never()).generateAccessToken(any());
         verify(tokenService, never()).createRefreshToken(any());
+        verify(tokenService, never()).createRefreshToken(any(), any());
     }
 
     @Test
@@ -394,6 +412,7 @@ class AuthServiceTest {
         order.verify(refreshTokenRepository).revokeAllByUserId(eq(1L), any());
         order.verify(tokenService).createRefreshToken(user);
         verify(passwordResetTokenRepository).markAllUsedByUserId(eq(1L), any());
+        verify(emailChangeTokenRepository).markAllUsedByUserId(eq(1L), any());
         verify(eventPublisher).publishEvent(new PasswordUpdated(1L, "jane@example.com", "Jane", "Doe"));
     }
 
@@ -467,6 +486,7 @@ class AuthServiceTest {
         RefreshToken token = new RefreshToken();
         token.setId(10L);
         token.setUser(user);
+        token.setSessionId("session");
         token.setTokenHash("old-hash");
         token.setExpiresAt(expiresAt);
         token.setRevokedAt(revokedAt);
@@ -477,6 +497,7 @@ class AuthServiceTest {
         assertThat(user.getPasswordHash()).isEqualTo("hashed");
         verify(refreshTokenRepository, never()).revokeAllByUserId(anyLong(), any());
         verify(tokenService, never()).createRefreshToken(any());
+        verify(tokenService, never()).createRefreshToken(any(), any());
         verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
@@ -485,6 +506,7 @@ class AuthServiceTest {
                 .isInstanceOf(InvalidCredentialsException.class);
         verify(tokenService, never()).generateAccessToken(any());
         verify(tokenService, never()).createRefreshToken(any());
+        verify(tokenService, never()).createRefreshToken(any(), any());
     }
 
     private User activeUser() {

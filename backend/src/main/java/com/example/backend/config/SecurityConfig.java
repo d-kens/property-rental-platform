@@ -34,7 +34,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
                                 "/api/auth/forgot-password", "/api/auth/reset-password",
-                                "/api/auth/verify-email")
+                                "/api/auth/verify-email", "/api/auth/confirm-email-change",
+                                "/api/auth/undo-email-change")
                         .permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/users/**").access(activeAdmin)
