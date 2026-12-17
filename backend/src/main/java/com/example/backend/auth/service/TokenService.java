@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -55,10 +56,15 @@ public class TokenService {
     }
 
     public String createRefreshToken(User user) {
+        return createRefreshToken(user, UUID.randomUUID().toString());
+    }
+
+    public String createRefreshToken(User user, String sessionId) {
         String rawToken = generateOpaqueToken();
 
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setUser(user);
+        refreshToken.setSessionId(sessionId);
         refreshToken.setTokenHash(hashToken(rawToken));
         refreshToken.setExpiresAt(LocalDateTime.now().plus(jwtProperties.refreshTokenTtl()));
         refreshTokenRepository.save(refreshToken);

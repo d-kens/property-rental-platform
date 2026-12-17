@@ -87,6 +87,19 @@ class ChangePasswordIntegrationTest {
     }
 
     @Test
+    void oldDeviceRefreshingDoesNotSignOutThisDevice() throws Exception {
+        MockHttpServletResponse thisDevice = signIn();
+        Cookie otherDevice = signIn().getCookie("refresh_token");
+        MockHttpServletResponse changed = changePassword(accessToken(thisDevice), "secret123", "new-secret123")
+                .andExpect(status().isOk())
+                .andReturn().getResponse();
+
+        refresh(otherDevice).andExpect(status().isUnauthorized());
+
+        refresh(changed.getCookie("refresh_token")).andExpect(status().isOk());
+    }
+
+    @Test
     void sendsPasswordUpdatedEmail() throws Exception {
         changePassword(accessToken(signIn()), "secret123", "new-secret123").andExpect(status().isOk());
 

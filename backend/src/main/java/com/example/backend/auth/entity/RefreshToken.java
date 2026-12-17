@@ -32,6 +32,9 @@ public class RefreshToken {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    @Column(nullable = false, updatable = false, length = 36)
+    private String sessionId;
+
     @Column(nullable = false, unique = true, length = 64)
     private String tokenHash;
 

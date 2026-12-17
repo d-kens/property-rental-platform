@@ -79,9 +79,19 @@ class TokenServiceTest {
 
         assertThat(rawToken).hasSize(43).matches("[A-Za-z0-9_-]+");
         assertThat(saved.getUser()).isSameAs(user);
+        assertThat(saved.getSessionId()).hasSize(36);
         assertThat(saved.getTokenHash()).isEqualTo(tokenService.hashToken(rawToken)).isNotEqualTo(rawToken);
         assertThat(saved.getExpiresAt()).isCloseTo(LocalDateTime.now().plusDays(7), within(Duration.ofSeconds(5)));
         assertThat(saved.getRevokedAt()).isNull();
+    }
+
+    @Test
+    void keepsSessionWhenRotatingRefreshToken() {
+        tokenService.createRefreshToken(new User(), "session");
+
+        ArgumentCaptor<RefreshToken> captor = ArgumentCaptor.forClass(RefreshToken.class);
+        verify(refreshTokenRepository).save(captor.capture());
+        assertThat(captor.getValue().getSessionId()).isEqualTo("session");
     }
 
     @Test
