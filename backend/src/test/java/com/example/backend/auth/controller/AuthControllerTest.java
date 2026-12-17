@@ -1,12 +1,14 @@
 package com.example.backend.auth.controller;
 
 import com.example.backend.auth.dto.AuthTokens;
+import com.example.backend.auth.dto.ChangePasswordRequest;
 import com.example.backend.auth.dto.LoginRequest;
 import com.example.backend.auth.dto.LoginResponse;
 import com.example.backend.auth.dto.RegisterRequest;
 import com.example.backend.auth.dto.UpdateProfileRequest;
 import com.example.backend.auth.exception.AccountSuspendedException;
 import com.example.backend.auth.exception.EmailAlreadyRegisteredException;
+import com.example.backend.auth.exception.IncorrectPasswordException;
 import com.example.backend.auth.exception.InvalidCredentialsException;
 import com.example.backend.auth.exception.InvalidRefreshTokenException;
 import com.example.backend.auth.exception.PhoneNumberAlreadyRegisteredException;
@@ -387,6 +389,49 @@ class AuthControllerTest {
     }
 
     @Test
+    void changePasswordUsesSignedInUserAndReturnsNewTokens() throws Exception {
+        when(authService.changePassword(42L, new ChangePasswordRequest("secret123", "new-secret123")))
+                .thenReturn(new AuthTokens(new LoginResponse("new-access", "Bearer", 900), "new-refresh"));
+
+        mockMvc.perform(post("/api/auth/change-password").with(jwt().jwt(token -> token.subject("42")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword": "secret123", "newPassword": "new-secret123"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("new-access"))
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, startsWith("refresh_token=new-refresh")));
+    }
+
+    @Test
+    void changePasswordReturnsFieldErrors() throws Exception {
+        mockMvc.perform(post("/api/auth/change-password").with(jwt().jwt(token -> token.subject("42")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword": "", "newPassword": "short"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.currentPassword").exists())
+                .andExpect(jsonPath("$.errors.newPassword").exists());
+
+        verify(authService, never()).changePassword(any(), any());
+    }
+
+    @Test
+    void changePasswordReturnsBadRequestForWrongCurrentPassword() throws Exception {
+        when(authService.changePassword(any(), any())).thenThrow(new IncorrectPasswordException());
+
+        mockMvc.perform(post("/api/auth/change-password").with(jwt().jwt(token -> token.subject("42")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword": "wrong", "newPassword": "new-secret123"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Password is incorrect"))
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
+    }
+
+    @Test
     void deleteAccountUsesSignedInUserAndClearsCookie() throws Exception {
         mockMvc.perform(post("/api/auth/delete-account").with(jwt().jwt(token -> token.subject("42")))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -411,6 +456,8 @@ class AuthControllerTest {
     @Test
     void profileEndpointsRequireSignIn() throws Exception {
         mockMvc.perform(put("/api/auth/me").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/auth/change-password").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/auth/delete-account").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
