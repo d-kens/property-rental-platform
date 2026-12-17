@@ -1,0 +1,38 @@
+<h2>Change your email</h2>
+<p class="lede">
+  You sign in with <strong>{{ currentEmail() }}</strong>.
+</p>
+
+@if (pendingEmail(); as email) {
+  <p class="pending">
+    Waiting for you to open the link we sent to <strong>{{ email }}</strong>. It works for an hour.
+    If you can't see it, check your spam folder.
+  </p>
+}
+
+<form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <app-text-field
+    fieldId="newEmail"
+    label="New email"
+    type="email"
+    autocomplete="email"
+    hint="We'll send a link to this address. Your email changes once you open it."
+    requiredMessage="Enter your new email address"
+    [control]="form.controls.newEmail"
+    [submitted]="submitted()"
+    [rejected]="rejected() === 'newEmail'"
+  />
+  <app-text-field
+    fieldId="currentPassword"
+    label="Current password"
+    type="password"
+    autocomplete="current-password"
+    requiredMessage="Enter your current password"
+    [control]="form.controls.currentPassword"
+    [submitted]="submitted()"
+    [rejected]="rejected() === 'currentPassword'"
+  />
+  <button type="submit" class="button fit" [disabled]="submitting()">
+    {{ submitting() ? 'Sending link…' : 'Change email' }}
+  </button>
+</form>

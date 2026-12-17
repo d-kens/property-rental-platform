@@ -1,5 +1,5 @@
 <h2>Your profile</h2>
-<p class="lede">Your name and how to reach you.</p>
+<p class="lede">Your name and phone number.</p>
 
 <form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <div class="names">
@@ -20,15 +20,6 @@
       [submitted]="submitted()"
     />
   </div>
-  <app-text-field
-    fieldId="email"
-    label="Email"
-    type="email"
-    autocomplete="email"
-    [hint]="emailHint()"
-    [control]="form.controls.email"
-    [submitted]="submitted()"
-  />
   <app-text-field
     fieldId="phoneNumber"
     label="Phone number"

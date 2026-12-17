@@ -1,0 +1,52 @@
+<div aria-live="polite">
+  @switch (state()) {
+    @case ('confirming') {
+      <app-status-icon name="mail" />
+      <h1>Confirming your new email…</h1>
+      <p class="lede">This only takes a moment.</p>
+    }
+    @case ('confirmed') {
+      <app-status-icon name="check" />
+      <h1>Email changed</h1>
+      <p class="lede">Use your new address the next time you sign in.</p>
+      <div class="form">
+        <a routerLink="/account/email" class="button">Go to account settings</a>
+      </div>
+    }
+    @case ('invalid') {
+      <app-status-icon name="problem" />
+      <h1>This link no longer works</h1>
+      <p class="lede">
+        Links to change your email work once and expire after an hour. Go to account settings to get
+        a new one.
+      </p>
+      <div class="form">
+        <a routerLink="/account/email" class="button">Go to account settings</a>
+      </div>
+    }
+    @case ('taken') {
+      <app-status-icon name="problem" />
+      <h1>This email is already in use</h1>
+      <p class="lede">
+        Another account now uses this address, so your email hasn't changed. You can choose a
+        different one in your account settings.
+      </p>
+      <div class="form">
+        <a routerLink="/account/email" class="button">Go to account settings</a>
+      </div>
+    }
+    @case ('suspended') {
+      <app-status-icon name="problem" />
+      <h1>Your account is suspended</h1>
+      <p class="lede">Your email hasn't changed.</p>
+    }
+    @case ('failed') {
+      <app-status-icon name="problem" />
+      <h1>We couldn't change your email</h1>
+      <p class="lede">{{ error() }}</p>
+      <div class="form">
+        <button type="button" class="button" (click)="confirm()">Try again</button>
+      </div>
+    }
+  }
+</div>

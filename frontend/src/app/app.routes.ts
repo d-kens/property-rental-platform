@@ -31,6 +31,12 @@ export const routes: Routes = [
               import('./pages/account/profile-form/profile-form').then((m) => m.ProfileForm),
           },
           {
+            path: 'email',
+            title: 'Change email | Movanta',
+            loadComponent: () =>
+              import('./pages/account/email-form/email-form').then((m) => m.EmailForm),
+          },
+          {
             path: 'password',
             title: 'Change password | Movanta',
             loadComponent: () =>
@@ -79,6 +85,18 @@ export const routes: Routes = [
         title: 'Verify your email | Movanta',
         loadComponent: () =>
           import('./pages/auth/verify-email/verify-email').then((m) => m.VerifyEmail),
+      },
+      {
+        path: 'confirm-email',
+        title: 'Confirm your new email | Movanta',
+        loadComponent: () =>
+          import('./pages/auth/confirm-email/confirm-email').then((m) => m.ConfirmEmail),
+      },
+      {
+        path: 'undo-email-change',
+        title: 'Undo email change | Movanta',
+        loadComponent: () =>
+          import('./pages/auth/undo-email-change/undo-email-change').then((m) => m.UndoEmailChange),
       },
     ],
   },

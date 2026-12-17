@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -25,13 +25,8 @@ export class ProfileForm {
   protected readonly form = inject(NonNullableFormBuilder).group({
     firstName: [this.user.firstName, [notBlank, Validators.maxLength(100)]],
     lastName: [this.user.lastName, [notBlank, Validators.maxLength(100)]],
-    email: [{ value: this.user.email, disabled: true }],
     phoneNumber: [localPhoneNumber(this.user.phoneNumber), phoneNumber],
   });
-  protected readonly emailHint = computed(
-    () =>
-      `${this.auth.user()?.emailVerified ? 'Verified' : 'Not verified yet'}. Your email can't be changed.`,
-  );
   protected readonly submitted = signal(false);
   protected readonly submitting = signal(false);
   protected readonly taken = signal(false);

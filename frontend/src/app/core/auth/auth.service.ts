@@ -3,11 +3,14 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, firstValueFrom, map, switchMap, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  ChangeEmailRequest,
   ChangePasswordRequest,
   EmailSentResponse,
   LoginRequest,
   LoginResponse,
+  PendingEmailChange,
   RegisterRequest,
+  UndoEmailChangeResponse,
   UpdateProfileRequest,
   User,
 } from './auth.models';
@@ -79,6 +82,24 @@ export class AuthService {
     return this.http
       .post<LoginResponse>(`${AUTH_URL}/change-password`, request)
       .pipe(map((response) => this.token.set(response.accessToken)));
+  }
+
+  changeEmail(request: ChangeEmailRequest): Observable<EmailSentResponse> {
+    return this.http.post<EmailSentResponse>(`${AUTH_URL}/change-email`, request);
+  }
+
+  pendingEmailChange(): Observable<PendingEmailChange> {
+    return this.http.get<PendingEmailChange>(`${AUTH_URL}/change-email`);
+  }
+
+  confirmEmailChange(token: string): Observable<void> {
+    return this.http.post<void>(`${AUTH_URL}/confirm-email-change`, { token });
+  }
+
+  undoEmailChange(token: string): Observable<UndoEmailChangeResponse> {
+    return this.http
+      .post<UndoEmailChangeResponse>(`${AUTH_URL}/undo-email-change`, { token })
+      .pipe(tap(() => this.endSession()));
   }
 
   deleteAccount(password: string): Observable<void> {
